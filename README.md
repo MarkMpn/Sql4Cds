@@ -187,7 +187,7 @@ across all of them. The user interface features available depend on the host app
 |--|:--:|:--:|:--:|:--:|:--:|
 | Multiple connections, with a connection per query | ✅ | ✅ | ✅ | ✅ | 🔷 |
 | Impersonate another user from the UI | ➖ | ✅ | ❌ | ❌ | ❌ |
-| Environment highlighting | ➖ | ✅ | ❌ | ❌ | ❌ |
+| Environment highlighting | ➖ | ✅ | 🔷 | ❌ | 🔷 |
 | Connection management | ➖ | 🔷 | 🔷 | ✅ | 🔷 |
 
 ## FetchXML Builder Integration
