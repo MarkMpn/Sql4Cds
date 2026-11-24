@@ -148,7 +148,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 typeof(AttributeMetadata).GetProperty(nameof(AttributeMetadata.IsValidForUpdate)).SetValue(attribute, attribute.LogicalName == "number");
             }
             var cache = new MetadataCache(entity);
-            var dataSource = new DataSource { Metadata = cache };
+            var dataSource = new DataSource("test", null, cache, null, null, new Version("9.2"));
 
             var select = ObjectExplorerScriptGenerator.Generate(dataSource, ordering, "Table", "dbo", "account", "SELECT");
             var top = ObjectExplorerScriptGenerator.Generate(dataSource, ordering, "Table", "dbo", "account", "SELECT_TOP_1000");
@@ -200,7 +200,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                     new MessageParameter { Name = "Result", Type = typeof(int), Position = 0 }
                 }
             };
-            var dataSource = new DataSource();
+            var dataSource = new DataSource("test", null, null, null, null, new Version("9.2"));
             var select = ScriptGenerator.GenerateSelectQuery(message, dataSource, ordering);
             var execute = ScriptGenerator.GenerateExecuteQuery(message, dataSource, ordering);
 

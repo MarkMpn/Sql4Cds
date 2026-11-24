@@ -3961,31 +3961,16 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var metadata2 = new AttributeMetadataCache(_service2);
             var datasources = new []
             {
-                new DataSource
+                new DataSource("uat", _context.GetOrganizationService(), metadata1, new StubTableSizeCache(), new StubMessageCache(), _dataSource.Version)
                 {
-                    Name = "uat",
-                    Connection = _context.GetOrganizationService(),
-                    Metadata = metadata1,
-                    TableSizeCache = new StubTableSizeCache(),
-                    MessageCache = new StubMessageCache(),
                     DefaultCollation = Collation.USEnglish
                 },
-                new DataSource
+                new DataSource("prod", _context2.GetOrganizationService(), metadata2, new StubTableSizeCache(), new StubMessageCache(), _dataSource2.Version)
                 {
-                    Name = "prod",
-                    Connection = _context2.GetOrganizationService(),
-                    Metadata = metadata2,
-                    TableSizeCache = new StubTableSizeCache(),
-                    MessageCache = new StubMessageCache(),
                     DefaultCollation = Collation.USEnglish
                 },
-                new DataSource
+                new DataSource("local", _context2.GetOrganizationService(), metadata2, new StubTableSizeCache(), new StubMessageCache(), _dataSource2.Version) // Hack so that ((IQueryExecutionOptions)this).PrimaryDataSource = "local" doesn't cause test to fail
                 {
-                    Name = "local", // Hack so that ((IQueryExecutionOptions)this).PrimaryDataSource = "local" doesn't cause test to fail
-                    Connection = _context2.GetOrganizationService(),
-                    Metadata = metadata2,
-                    TableSizeCache = new StubTableSizeCache(),
-                    MessageCache = new StubMessageCache(),
                     DefaultCollation = Collation.USEnglish
                 }
             };
@@ -6588,31 +6573,16 @@ FROM   account AS r;";
             var metadata2 = new AttributeMetadataCache(_service2);
             var datasources = new[]
             {
-                new DataSource
+                new DataSource("uat", _context.GetOrganizationService(), metadata1, new StubTableSizeCache(), new StubMessageCache(), _dataSource.Version)
                 {
-                    Name = "uat",
-                    Connection = _context.GetOrganizationService(),
-                    Metadata = metadata1,
-                    TableSizeCache = new StubTableSizeCache(),
-                    MessageCache = new StubMessageCache(),
                     DefaultCollation = new Collation(1033, false, false)
                 },
-                new DataSource
+                new DataSource("prod", _context2.GetOrganizationService(), metadata2, new StubTableSizeCache(), new StubMessageCache(), _dataSource2.Version)
                 {
-                    Name = "prod",
-                    Connection = _context2.GetOrganizationService(),
-                    Metadata = metadata2,
-                    TableSizeCache = new StubTableSizeCache(),
-                    MessageCache = new StubMessageCache(),
                     DefaultCollation = new Collation(1033, false, false)
                 },
-                new DataSource
+                new DataSource("local", _context2.GetOrganizationService(), metadata2, new StubTableSizeCache(), new StubMessageCache(), _dataSource2.Version) // Hack so that ((IQueryExecutionOptions)this).PrimaryDataSource = "local" doesn't cause test to fail
                 {
-                    Name = "local", // Hack so that ((IQueryExecutionOptions)this).PrimaryDataSource = "local" doesn't cause test to fail
-                    Connection = _context2.GetOrganizationService(),
-                    Metadata = metadata2,
-                    TableSizeCache = new StubTableSizeCache(),
-                    MessageCache = new StubMessageCache(),
                     DefaultCollation = Collation.USEnglish
                 }
             };
@@ -8843,7 +8813,7 @@ WHERE a.accountid = '9B8AAC69-EECA-497A-99AB-C65B9E702D89'";
         {
             // https://github.com/MarkMpn/Sql4Cds/issues/593
             var metadataLog = new HashSet<string>();
-            var dataSource = new FakeXrmDataSource(_localDataSource.Connection, new LoggingMetadataCache(_localDataSource.Metadata, msg => metadataLog.Add(msg)), _localDataSource.TableSizeCache, _localDataSource.MessageCache) { Name = "local" };
+            var dataSource = new FakeXrmDataSource("local", _localDataSource.Connection, new LoggingMetadataCache(_localDataSource.Metadata, msg => metadataLog.Add(msg)), _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             var planBuilder = new ExecutionPlanBuilder(new SessionContext(new Dictionary<string, DataSource> { [dataSource.Name] = dataSource }, this), this);
 
             var query = "SELECT fullname FROM contact";

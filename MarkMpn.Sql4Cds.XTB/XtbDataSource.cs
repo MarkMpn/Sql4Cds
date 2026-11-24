@@ -13,10 +13,15 @@ namespace MarkMpn.Sql4Cds.XTB
 {
     class XtbDataSource : DataSource
     {
-        public XtbDataSource(ConnectionDetail connection, Func<ConnectionDetail, IOrganizationService> connect, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages) : base(connect(connection), metadata, tableSize, messages)
+        public XtbDataSource(ConnectionDetail connection, Func<ConnectionDetail, IOrganizationService> connect, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages)
+            : this(connection, connect(connection), metadata, tableSize, messages)
+        {
+        }
+
+        private XtbDataSource(ConnectionDetail connection, IOrganizationService service, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages)
+            : base(connection.ConnectionName, service, metadata, tableSize, messages, null)
         {
             ConnectionDetail = connection;
-            Name = connection.ConnectionName;
         }
 
         public ConnectionDetail ConnectionDetail { get; set; }

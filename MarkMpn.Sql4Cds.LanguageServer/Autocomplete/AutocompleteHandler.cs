@@ -52,8 +52,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
 
             foreach (var c in cons)
             {
-                var clone = c.Value.Clone();
-                clone.Metadata = new MetaMetadataCache(c.Value.Metadata);
+                var clone = new DataSource(c.Value.Name, c.Value.Connection, new MetaMetadataCache(c.Value.Metadata), c.Value.TableSizeCache, c.Value.MessageCache, c.Value.Version)
+                {
+                    SessionToken = c.Value.SessionToken
+                };
                 acds.Add(c.Key, clone);
             }
             var ac = new SqlAutocomplete(acds, con.DataSource.Name, con.Connection.ColumnOrdering);
@@ -89,8 +91,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
 
             foreach (var c in cons)
             {
-                var clone = c.Value.Clone();
-                clone.Metadata = new MetaMetadataCache(c.Value.Metadata);
+                var clone = new DataSource(c.Value.Name, c.Value.Connection, new MetaMetadataCache(c.Value.Metadata), c.Value.TableSizeCache, c.Value.MessageCache, c.Value.Version)
+                {
+                    SessionToken = c.Value.SessionToken
+                };
                 acds.Add(c.Key, clone);
             }
             var ac = new SqlAutocomplete(acds, con.DataSource.Name, con.Connection.ColumnOrdering);

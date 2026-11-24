@@ -17,7 +17,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         public void BulkDeleteConfirmsBeforeSubmittingAndReturnsJobIdentity(bool cancel)
         {
             var service = new JobService(_service);
-            _localDataSource.Connection = service;
+            _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             var confirmations = 0;
             using (var connection = new Sql4CdsConnection(_localDataSources))
             using (var command = connection.CreateCommand())

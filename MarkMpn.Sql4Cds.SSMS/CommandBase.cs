@@ -138,14 +138,7 @@ namespace MarkMpn.Sql4Cds.SSMS
             var tableSizeCache = GetTableSizeCache(conStr, metadata);
             var messageCache = GetMessageCache(conStr, metadata);
 
-            return new DataSource
-            {
-                Connection = con,
-                Metadata = metadata,
-                Name = name,
-                TableSizeCache = tableSizeCache,
-                MessageCache = messageCache
-            };
+            return new DataSource(name, con, metadata, tableSizeCache, messageCache, null);
         }
 
         /// <summary>

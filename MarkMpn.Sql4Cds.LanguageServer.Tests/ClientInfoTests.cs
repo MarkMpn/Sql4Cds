@@ -36,12 +36,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
 
             // Avoid authentication and metadata requests when creating test connections.
             var source = (DataSourceWithInfo)RuntimeHelpers.GetUninitializedObject(typeof(DataSourceWithInfo));
-            source.Name = "test";
             source.DefaultCollation = Collation.USEnglish;
-            manager._dataSources[source.Name] = source;
+            manager._dataSources["test"] = source;
             foreach (var owner in new[] { "test://editor/1", "test://editor/2" })
             {
-                manager._connectedDataSource[owner] = source.Name;
+                manager._connectedDataSource[owner] = "test";
                 var connection = manager.GetConnection(owner).Connection;
                 using (connection)
                 {

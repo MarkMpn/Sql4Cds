@@ -5,20 +5,17 @@ using System.Data.Common;
 using System.IdentityModel.Tokens.Jwt;
 using System.IO;
 using System.Linq;
-using System.Security.Policy;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Tasks;
 using Data8.PowerPlatform.Dataverse.Client;
 using MarkMpn.Sql4Cds.Engine;
+using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts;
 using MarkMpn.Sql4Cds.LanguageServer.Pptb;
 using StreamJsonRpc;
 using Microsoft.Crm.Sdk.Messages;
 using Microsoft.PowerPlatform.Dataverse.Client;
-using Microsoft.PowerPlatform.Dataverse.Client.Model;
 using Microsoft.Xrm.Sdk;
-using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Query;
 
@@ -306,8 +303,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
             ValidateConnection(org);
 
-            var dataSource = new DataSourceWithInfo(org, url, _persistentMetadataCache);
-            dataSource.Name = GetDataSourceName(connection);
+            var dataSource = new DataSourceWithInfo(org, url, _persistentMetadataCache, GetDataSourceName(connection));
             dataSource.ConnectionIdentity = GetConnectionIdentity(connection);
 
             return dataSource;
@@ -352,28 +348,31 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
     class DataSourceWithInfo : DataSource
     {
+        private sealed class DataSourceInfo
+        {
+            public string UniqueName { get; set; }
+            public Guid OrgId { get; set; }
+            public Version Version { get; set; }
+            public IAttributeMetadataCache Metadata { get; set; }
+            public ITableSizeCache TableSizeCache { get; set; }
+            public IMessageCache MessageCache { get; set; }
+        }
+
         public string ConnectionIdentity { get; set; }
         private readonly string _url;
 
-        public DataSourceWithInfo(IOrganizationService org, string url, PersistentMetadataCache persistentMetadataCache) : base(org, null, null, null)
+        public DataSourceWithInfo(IOrganizationService org, string url, PersistentMetadataCache persistentMetadataCache, string name = null)
+            : this(org, url, CreateDataSourceInfo(org, persistentMetadataCache), name)
         {
-            UniqueName = Name;
+        }
+
+        private DataSourceWithInfo(IOrganizationService org, string url, DataSourceInfo info, string name)
+            : base(name ?? info.UniqueName, org, info.Metadata, info.TableSizeCache, info.MessageCache, info.Version)
+        {
+            UniqueName = info.UniqueName ?? Name;
             ServerName = new Uri(url).Host;
             _url = url;
-
-            if (org is ServiceClient svc)
-            {
-                OrgId = svc.ConnectedOrgId;
-            }
-            else
-            {
-                var whoAmI = (WhoAmIResponse)org.Execute(new WhoAmIRequest());
-                OrgId = whoAmI.OrganizationId;
-            }
-
-            Metadata = new CachedMetadata(org, persistentMetadataCache, OrgId, Version.ToString());
-            TableSizeCache = new TableSizeCache(org, Metadata, Version);
-            MessageCache = new MessageCache(org, Metadata);
+            OrgId = info.OrgId;
             if (org is PptbOrganizationService pptb)
             {
                 pptb.SetMetadataCache(Metadata);
@@ -400,6 +399,42 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             var user = response.EntityCollection.Entities.Single();
             Username = user.GetAttributeValue<string>("domainname");
             DefaultCollation = CollationFromLocaleId((int)user.GetAttributeValue<AliasedValue>("organization.localeid")?.Value);
+        }
+
+        private static DataSourceInfo CreateDataSourceInfo(IOrganizationService org, PersistentMetadataCache persistentMetadataCache)
+        {
+            string uniqueName = null;
+
+            if (org is ServiceClient svc)
+                uniqueName = svc.ConnectedOrgUniqueName;
+
+            if (uniqueName == null && org is IServiceClient sc)
+                uniqueName = sc.Name;
+
+            Guid orgId;
+
+            if (org is ServiceClient connected)
+            {
+                orgId = connected.ConnectedOrgId;
+            }
+            else
+            {
+                var whoAmI = (WhoAmIResponse)org.Execute(new WhoAmIRequest());
+                orgId = whoAmI.OrganizationId;
+            }
+
+            var version = org.GetConnectedOrgVersion();
+            var metadata = new CachedMetadata(org, persistentMetadataCache, orgId, version.ToString());
+
+            return new DataSourceInfo
+            {
+                UniqueName = uniqueName,
+                OrgId = orgId,
+                Version = version,
+                Metadata = metadata,
+                TableSizeCache = new TableSizeCache(org, metadata, version),
+                MessageCache = new MessageCache(org, metadata)
+            };
         }
 
         public string UniqueName { get; set; }

@@ -23,7 +23,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             _context.Initialize(new[] { new Entity("systemuser", id) { ["domainname"] = "test-user" } });
             var service = new ParallelService(_service) { FailImpersonation = verificationFails, CallerId = Guid.NewGuid() };
             var previousCallerId = service.CallerId;
-            _localDataSource.Connection = service;
+            _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             using (var con = new Sql4CdsConnection(_localDataSources))
             using (var cmd = con.CreateCommand())
             {
@@ -48,26 +48,27 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         public void CustomClientParallelismRespectsSettingsAndHints()
         {
             var service = new ParallelService(_service);
-            _localDataSource.Connection = service;
+            var dataSource = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
+            _localDataSources["local"] = dataSource;
             var options = new OptionsWrapper(new StubOptions()) { MaxDegreeOfParallelism = 0 };
             var context = new NodeCompilationContext(new SessionContext(_localDataSources, options), options, null, null);
 
             Assert.IsTrue(ParallelismHelper.CanParallelise(service));
             Assert.IsFalse(ParallelismHelper.CanParallelise(_service));
-            Assert.AreEqual(2, ParallelismHelper.GetMaxDOP(_localDataSource, context, null));
+            Assert.AreEqual(2, ParallelismHelper.GetMaxDOP(dataSource, context, null));
             options.MaxDegreeOfParallelism = 4;
-            Assert.AreEqual(4, ParallelismHelper.GetMaxDOP(_localDataSource, context, null));
+            Assert.AreEqual(4, ParallelismHelper.GetMaxDOP(dataSource, context, null));
 
             var hint = new LiteralOptimizerHint
             {
                 HintKind = OptimizerHintKind.MaxDop,
                 Value = new IntegerLiteral { Value = "3" }
             };
-            Assert.AreEqual(3, ParallelismHelper.GetMaxDOP(_localDataSource, context, new[] { hint }));
+            Assert.AreEqual(3, ParallelismHelper.GetMaxDOP(dataSource, context, new[] { hint }));
             hint.Value = new IntegerLiteral { Value = "0" };
-            Assert.AreEqual(2, ParallelismHelper.GetMaxDOP(_localDataSource, context, new[] { hint }));
+            Assert.AreEqual(2, ParallelismHelper.GetMaxDOP(dataSource, context, new[] { hint }));
             service.RecommendedDegreesOfParallelism = 0;
-            Assert.AreEqual(1, ParallelismHelper.GetMaxDOP(_localDataSource, context, new[] { hint }));
+            Assert.AreEqual(1, ParallelismHelper.GetMaxDOP(dataSource, context, new[] { hint }));
             service.CanParallelise = false;
             Assert.IsFalse(ParallelismHelper.CanParallelise(service));
         }
@@ -76,12 +77,13 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         public void CustomClientCanClonePartitionExecutionContext()
         {
             var service = new ParallelService(_service) { CallerId = Guid.NewGuid() };
-            _localDataSource.Connection = service;
+            var dataSource = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
+            _localDataSources["local"] = dataSource;
             var options = new StubOptions();
             var context = new NodeExecutionContext(new SessionContext(_localDataSources, options), options, null, null, null);
             var cloned = context.CreateClonedSession("local");
             Assert.AreNotSame(service, cloned.Session.DataSources["local"].Connection);
-            Assert.AreSame(_localDataSource.Metadata, cloned.Session.DataSources["local"].Metadata);
+            Assert.AreSame(dataSource.Metadata, cloned.Session.DataSources["local"].Metadata);
             Assert.AreEqual(1, service.State.Clones);
             Assert.AreSame(service, context.Session.DataSources["local"].Connection);
             var clonedClient = (IServiceClient)cloned.Session.DataSources["local"].Connection;
@@ -94,7 +96,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         public void CustomClientExecutesParallelDml()
         {
             var service = new ParallelService(_service);
-            _localDataSource.Connection = service;
+            _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             using (var con = new Sql4CdsConnection(_localDataSources))
             using (var cmd = con.CreateCommand())
             {
@@ -117,7 +119,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         public void SerialDmlDoesNotClone(bool canParallelise, int maxDop)
         {
             var service = new ParallelService(_service) { CanParallelise = canParallelise };
-            _localDataSource.Connection = service;
+            _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             using (var con = new Sql4CdsConnection(_localDataSources))
             using (var cmd = con.CreateCommand())
             {
