@@ -7,6 +7,7 @@ using System.Data.SqlTypes;
 using System.Linq;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
+using Microsoft.Xrm.Sdk;
 
 namespace MarkMpn.Sql4Cds.Engine
 {
@@ -462,7 +463,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
             var type = _reader.GetDataTypeName(ordinal);
 
-            if (_connection.ReturnEntityReferenceAsGuid && type == typeof(SqlEntityReference).FullName)
+            if (_connection.ReturnEntityReferenceAsGuid && (type == typeof(SqlEntityReference).FullName || type == typeof(EntityReference).Name))
                 type = "uniqueidentifier";
 
             return type;
