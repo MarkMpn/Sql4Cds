@@ -1,15 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
-#if System_Data_SqlClient
-using System.Data.SqlClient;
-#else
-using Microsoft.Data.SqlClient;
-#endif
-using System.Threading;
 using System.Threading.Tasks;
 using MarkMpn.Sql4Cds.Engine;
 using Microsoft.Xrm.Sdk.Metadata;
-using Microsoft.Xrm.Sdk.Query;
 using MarkMpn.Sql4Cds.SSMS.Reflection;
 
 namespace MarkMpn.Sql4Cds.SSMS
@@ -29,7 +21,27 @@ namespace MarkMpn.Sql4Cds.SSMS
             _cmd = cmd;
         }
 
-        public void ApplySettings(Sql4CdsConnection con)
+        class RevertSettings : IDisposable
+        {
+            private readonly QueryExecutionOptions _options;
+            private readonly Sql4CdsConnection _con;
+
+            public RevertSettings(QueryExecutionOptions options, Sql4CdsConnection con)
+            {
+                _options = options;
+                _con = con;
+            }
+
+            public void Dispose()
+            {
+                _con.PreInsert -= _options.ConfirmInsert;
+                _con.PreDelete -= _options.ConfirmDelete;
+                _con.PreUpdate -= _options.ConfirmUpdate;
+                _con.Progress -= _options.Progress;
+            }
+        }
+
+        public IDisposable ApplySettings(Sql4CdsConnection con)
         {
             con.QuotedIdentifiers = _sqlScriptEditorControl.QuotedIdentifiers;
             con.BlockUpdateWithoutWhere = _options.BlockUpdateWithoutWhere;
@@ -46,6 +58,8 @@ namespace MarkMpn.Sql4Cds.SSMS
             con.PreDelete += ConfirmDelete;
             con.PreUpdate += ConfirmUpdate;
             con.Progress += Progress;
+
+            return new RevertSettings(this, con);
         }
 
         private void ConfirmInsert(object sender, ConfirmDmlStatementEventArgs e)

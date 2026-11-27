@@ -97,13 +97,12 @@ namespace MarkMpn.Sql4Cds.SSMS
                 var sqlScriptEditorControl = scriptFactory.GetCurrentlyActiveFrameDocView(ServiceCache.VSMonitorSelection, false, out _);
 
                 var dataSource = GetDataSource();
+                var con = GetConnection(dataSource);
 
                 try
                 {
-                    using (var con = new Sql4CdsConnection(new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase) { [dataSource.Name] = dataSource }))
                     using (var cmd = con.CreateCommand())
                     {
-                        con.ApplicationName = "SSMS";
                         new QueryExecutionOptions(sqlScriptEditorControl, Package.Settings, false, cmd).ApplySettings(con);
                         cmd.CommandText = sql;
 

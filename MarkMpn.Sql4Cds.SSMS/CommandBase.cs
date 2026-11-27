@@ -24,6 +24,7 @@ namespace MarkMpn.Sql4Cds.SSMS
         private static readonly IDictionary<string, AttributeMetadataCache> _metadataCache = new Dictionary<string, AttributeMetadataCache>();
         private static readonly IDictionary<string, ITableSizeCache> _tableSizeCache = new Dictionary<string, ITableSizeCache>();
         private static readonly IDictionary<string, IMessageCache> _messageCache = new Dictionary<string, IMessageCache>();
+        private static readonly IDictionary<TextDocument, Sql4CdsConnection> _connections = new Dictionary<TextDocument, Sql4CdsConnection>();
 
         protected static readonly TelemetryClient _ai;
 
@@ -140,6 +141,29 @@ namespace MarkMpn.Sql4Cds.SSMS
             var messageCache = GetMessageCache(conStr, metadata);
 
             return new DataSource(name, con, metadata, tableSizeCache, messageCache, null);
+        }
+
+        /// <summary>
+        /// Gets the connection for the active query
+        /// </summary>
+        /// <param name="dataSource">The data source the query is connected to</param>
+        /// <returns>The connection for this query</returns>
+        protected Sql4CdsConnection GetConnection(DataSource dataSource)
+        {
+            var host = ((CrmServiceClient)dataSource.Connection).CrmConnectOrgUriActual.Host;
+
+            if (_connections.TryGetValue(ActiveDocument, out var con) &&
+                con.DataSource == host)
+                return con;
+
+            if (con != null)
+                con.Dispose();
+
+            con = new Sql4CdsConnection(new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase) { [dataSource.Name] = dataSource });
+            con.ApplicationName = "SSMS";
+            con.ReturnEntityReferenceAsGuid = true;
+            _connections[ActiveDocument] = con;
+            return con;
         }
 
         /// <summary>
