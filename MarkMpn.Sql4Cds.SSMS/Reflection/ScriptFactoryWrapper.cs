@@ -8,7 +8,7 @@ using Microsoft.SqlServer.Management.UI.VSIntegration.Editors;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 
-namespace MarkMpn.Sql4Cds.SSMS
+namespace MarkMpn.Sql4Cds.SSMS.Reflection
 {
     class ScriptFactoryWrapper : ReflectionObjectBase
     {

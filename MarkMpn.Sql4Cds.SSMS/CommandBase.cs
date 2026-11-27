@@ -14,6 +14,7 @@ using Microsoft.SqlServer.Management.UI.VSIntegration;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.Xrm.Tooling.Connector;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
+using MarkMpn.Sql4Cds.SSMS.Reflection;
 
 namespace MarkMpn.Sql4Cds.SSMS
 {

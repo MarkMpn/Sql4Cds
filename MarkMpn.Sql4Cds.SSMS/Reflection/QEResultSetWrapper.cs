@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace MarkMpn.Sql4Cds.SSMS
+namespace MarkMpn.Sql4Cds.SSMS.Reflection
 {
     class QEResultSetWrapper : ReflectionObjectBase
     {

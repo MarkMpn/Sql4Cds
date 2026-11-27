@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using MarkMpn.Sql4Cds.Engine;
 using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Query;
+using MarkMpn.Sql4Cds.SSMS.Reflection;
 
 namespace MarkMpn.Sql4Cds.SSMS
 {
