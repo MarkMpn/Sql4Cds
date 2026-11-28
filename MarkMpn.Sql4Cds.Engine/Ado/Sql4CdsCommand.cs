@@ -351,7 +351,7 @@ namespace MarkMpn.Sql4Cds.Engine
                         }
                     }
 
-                    return new SqlDataReaderWrapper(con, cmd, behavior, node, _cts.Token);
+                    return new SqlDataReaderWrapper(con, cmd, behavior, node, _cts.Token, null, null);
                 }
 
                 var options = new CancellationTokenOptionsWrapper(_connection.Options, _cts, _reuseCts);

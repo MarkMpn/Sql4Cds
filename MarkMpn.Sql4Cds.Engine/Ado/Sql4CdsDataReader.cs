@@ -161,10 +161,20 @@ namespace MarkMpn.Sql4Cds.Engine
                         {
                             _readerQuery = (IDataReaderExecutionPlanNode)dataSetNode.Clone();
                             _reader = _readerQuery.Execute(_context, _behavior);
-                            _resultSetsReturned++;
-                            _rows = 0;
-                            _instructionPointer++;
-                            return true;
+
+                            // Reader might only have been used internally to update variable values, so check if it
+                            // has already been closed
+                            if (_reader.IsClosed)
+                            {
+                                _reader = null;
+                            }
+                            else
+                            {
+                                _resultSetsReturned++;
+                                _rows = 0;
+                                _instructionPointer++;
+                                return true;
+                            }
                         }
                         else
                         {
