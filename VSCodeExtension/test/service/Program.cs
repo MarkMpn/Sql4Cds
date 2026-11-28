@@ -56,7 +56,7 @@ Assert(Fingerprint(new() { ["connectionName"] = "Legacy ADS" }) == null, "Legacy
 Console.WriteLine("PASS: profile cache identity separates credentials and preserves legacy ADS compatibility");
 
 var connections = new ConnectionManager(null, null, null);
-connections._dataSources["test"] = new DataSourceWithInfo(new TestOrganizationService(), "https://example.crm.dynamics.com", null) { Name = "test" };
+connections._dataSources["test"] = new DataSourceWithInfo(new TestOrganizationService(), "https://example.crm.dynamics.com", null, "test");
 foreach (var owner in new[] { "first", "second", "third" }) connections._connectedDataSource[owner] = "test";
 using var firstConnection = connections.GetConnection("first").Connection;
 using var secondConnection = connections.GetConnection("second").Connection;
@@ -136,7 +136,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         private static Session CreateSession(string owner, string name) => new()
         {
             SessionId = owner,
-            DataSource = new DataSourceWithInfo(new TestOrganizationService(), "https://example.crm.dynamics.com", null) { Name = name }
+            DataSource = new DataSourceWithInfo(new TestOrganizationService(), "https://example.crm.dynamics.com", null, name)
         };
     }
 
