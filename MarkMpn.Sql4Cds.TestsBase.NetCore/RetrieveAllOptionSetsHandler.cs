@@ -17,15 +17,15 @@ namespace MarkMpn.Sql4Cds.TestsBase.NetCore
         {
             var labels = new[]
             {
-                    new LocalizedLabel("TestGlobalOptionSet", 1033) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("TranslatedDisplayName-Test", 9999) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("FooGlobalOptionSet", 1033) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("TranslatedDisplayName-Foo", 9999) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("BarGlobalOptionSet", 1033) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("TranslatedDisplayName-Bar", 9999) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("Value1", 1033) { MetadataId = Guid.NewGuid() },
-                    new LocalizedLabel("Value2", 1033) { MetadataId = Guid.NewGuid() }
-                };
+                new LocalizedLabel("TestGlobalOptionSet", 1033) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("TranslatedDisplayName-Test", 9999) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("FooGlobalOptionSet", 1033) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("TranslatedDisplayName-Foo", 9999) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("BarGlobalOptionSet", 1033) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("TranslatedDisplayName-Bar", 9999) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("Value1", 1033) { MetadataId = Guid.NewGuid() },
+                new LocalizedLabel("Value2", 1033) { MetadataId = Guid.NewGuid() }
+            };
 
             return new RetrieveAllOptionSetsResponse
             {
@@ -33,56 +33,31 @@ namespace MarkMpn.Sql4Cds.TestsBase.NetCore
                 {
                     ["OptionSetMetadata"] = new OptionSetMetadataBase[]
                     {
-                            new OptionSetMetadata(new OptionMetadataCollection(new[]
-                            {
-                                new OptionMetadata(1) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[6] } },
-                                new OptionMetadata(2) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[7] } }
-                            }))
-                            {
-                                MetadataId = Guid.NewGuid(),
-                                Name = "test",
-                                DisplayName = new Label(
-                                    labels[0],
-                                    new[]
-                                    {
-                                        labels[0],
-                                        labels[1]
-                                    })
-                            },
-                            new OptionSetMetadata(new OptionMetadataCollection(new[]
-                            {
-                                new OptionMetadata(1) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[6] } },
-                                new OptionMetadata(2) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[7] } }
-                            }))
-                            {
-                                MetadataId = Guid.NewGuid(),
-                                Name = "foo",
-                                DisplayName = new Label(
-                                    labels[2],
-                                    new[]
-                                    {
-                                        labels[2],
-                                        labels[3]
-                                    })
-                            },
-                            new OptionSetMetadata(new OptionMetadataCollection(new[]
-                            {
-                                new OptionMetadata(1) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[6] } },
-                                new OptionMetadata(2) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[7] } }
-                            }))
-                            {
-                                MetadataId = Guid.NewGuid(),
-                                Name = "bar",
-                                DisplayName = new Label(
-                                    labels[4],
-                                    new[]
-                                    {
-                                        labels[4],
-                                        labels[5]
-                                    })
-                            }
+                        CreateOptionSet("test", labels, 0),
+                        CreateOptionSet("foo", labels, 2),
+                        CreateOptionSet("bar", labels, 4)
                     }
                 }
+            };
+        }
+
+        private OptionSetMetadata CreateOptionSet(string name, LocalizedLabel[] labels, int labelIndex)
+        {
+            return new OptionSetMetadata(new OptionMetadataCollection(new[]
+            {
+                new OptionMetadata(1) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[6] } },
+                new OptionMetadata(2) { MetadataId = Guid.NewGuid(), Label = new Label { UserLocalizedLabel = labels[7] } }
+            }))
+            {
+                MetadataId = Guid.NewGuid(),
+                Name = name,
+                DisplayName = new Label(
+                    labels[labelIndex],
+                    new[]
+                    {
+                        labels[labelIndex],
+                        labels[labelIndex + 1]
+                    })
             };
         }
 
