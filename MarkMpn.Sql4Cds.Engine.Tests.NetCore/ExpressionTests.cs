@@ -1,6 +1,7 @@
 ﻿using System.Data.SqlTypes;
 using System.Globalization;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
+using MarkMpn.Sql4Cds.TestsBase.NetCore;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Microsoft.Xrm.Sdk;
 

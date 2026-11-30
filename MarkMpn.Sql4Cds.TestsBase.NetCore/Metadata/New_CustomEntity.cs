@@ -1,9 +1,7 @@
 ﻿using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Client;
-using System;
-using System.Collections.Generic;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore.Metadata
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore.Metadata
 {
     [EntityLogicalName("new_customentity")]
     class New_CustomEntity

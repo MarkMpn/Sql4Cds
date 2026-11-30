@@ -1,13 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     public class FakeXrmDataSource : DataSource
     {

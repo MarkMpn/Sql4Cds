@@ -1,17 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using FakeXrmEasy.FakeMessageExecutors;
-using FakeXrmEasy;
-using Microsoft.Xrm.Sdk.Messages;
+﻿using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk;
 using FakeXrmEasy.Abstractions.FakeMessageExecutors;
 using FakeXrmEasy.Abstractions;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     class RetrieveAllOptionSetsHandler : IFakeMessageExecutor
     {

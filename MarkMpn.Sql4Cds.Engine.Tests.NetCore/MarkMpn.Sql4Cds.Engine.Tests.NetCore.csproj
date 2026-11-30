@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MarkMpn.Sql4Cds.Engine\MarkMpn.Sql4Cds.Engine.csproj" />
+    <ProjectReference Include="..\MarkMpn.Sql4Cds.TestsBase.NetCore\MarkMpn.Sql4Cds.TestsBase.NetCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,21 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Linq.Expressions;
-using System.Text;
-using System.Threading.Tasks;
-using FakeXrmEasy.FakeMessageExecutors;
-using FakeXrmEasy;
+﻿using System.Linq.Expressions;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata.Query;
 using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
-using System.Data.SqlTypes;
 using FakeXrmEasy.Abstractions.FakeMessageExecutors;
 using FakeXrmEasy.Abstractions;
+using MarkMpn.Sql4Cds.Engine;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     class RetrieveMetadataChangesHandler : IFakeMessageExecutor
     {

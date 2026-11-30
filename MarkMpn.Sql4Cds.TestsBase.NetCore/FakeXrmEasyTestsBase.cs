@@ -1,30 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.SqlTypes;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
-using System.Xml.Serialization;
-using FakeXrmEasy;
 using FakeXrmEasy.Abstractions;
 using FakeXrmEasy.Extensions;
 using FakeXrmEasy.FakeMessageExecutors;
 using FakeXrmEasy.Middleware;
 using FakeXrmEasy.Middleware.Crud;
 using FakeXrmEasy.Middleware.Messages;
-using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
+using MarkMpn.Sql4Cds.Engine;
+using MarkMpn.Sql4Cds.TestsBase.NetCore.Metadata;
 using Microsoft.Crm.Sdk.Messages;
-using Microsoft.Testing.Platform.Extensions.TestFramework;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     public class FakeXrmEasyTestsBase
     {
@@ -134,14 +124,28 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
                 .UseCrud()
                 .AddFakeMessageExecutor<RetrieveVersionRequest>(new RetrieveVersionRequestExecutor())
                 .AddFakeMessageExecutor<RetrieveAllOptionSetsRequest>(new RetrieveAllOptionSetsHandler())
-                .AddGenericFakeMessageExecutor(SampleMessageExecutor.MessageName, new SampleMessageExecutor())
+                //.AddGenericFakeMessageExecutor(SampleMessageExecutor.MessageName, new SampleMessageExecutor())
                 .AddGenericFakeMessageExecutor(SetStateMessageExecutor.MessageName, new SetStateMessageExecutor())
-                .AddGenericFakeMessageExecutor(ExpandoMessageExecutor.MessageName, new ExpandoMessageExecutor())
+                //.AddGenericFakeMessageExecutor(ExpandoMessageExecutor.MessageName, new ExpandoMessageExecutor())
+                .AddGenericFakeMessageExecutor(WhoAmIMessageExecutor.MessageName, new WhoAmIMessageExecutor())
                 .UseMessages()
                 .SetLicense(FakeXrmEasy.Abstractions.Enums.FakeXrmEasyLicense.RPL_1_5)
                 .Build();
             context.InitializeMetadata(Assembly.GetExecutingAssembly());
+            AddUser(context);
             return context;
+        }
+
+        private void AddUser(IXrmFakedContext context)
+        {
+            var user = new Entity("systemuser")
+            {
+                Id = Guid.NewGuid()
+            };
+            user["systemuserid"] = user.Id;
+
+            context.CallerProperties.CallerId = user.ToEntityReference();
+            context.AddEntity(user);
         }
 
         private void AddOrganization(IXrmFakedContext context, string name, int lcid)
@@ -153,6 +157,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
                 ["localeid"] = lcid
             };
             org["organizationid"] = org.Id;
+
+            foreach (var user in context.CreateQuery("systemuser"))
+            {
+                user["organizationid"] = org.ToEntityReference();
+                context.UpdateEntity(user);
+            }
 
             context.Initialize(org);
         }
@@ -255,9 +265,9 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
                     {
                         Options =
                         {
-                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(Metadata.New_OptionSet.Value1.ToString(), 1033) }, (int) Metadata.New_OptionSet.Value1),
-                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(Metadata.New_OptionSet.Value2.ToString(), 1033) }, (int) Metadata.New_OptionSet.Value2),
-                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(Metadata.New_OptionSet.Value3.ToString(), 1033) }, (int) Metadata.New_OptionSet.Value3)
+                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(New_OptionSet.Value1.ToString(), 1033) }, (int) New_OptionSet.Value1),
+                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(New_OptionSet.Value2.ToString(), 1033) }, (int) New_OptionSet.Value2),
+                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(New_OptionSet.Value3.ToString(), 1033) }, (int) New_OptionSet.Value3)
                         }
                     };
                 }

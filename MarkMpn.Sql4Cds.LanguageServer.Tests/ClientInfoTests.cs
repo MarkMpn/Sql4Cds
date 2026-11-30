@@ -1,18 +1,16 @@
-using System;
-using System.Runtime.CompilerServices;
-using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.LanguageServer.Capabilities;
 using MarkMpn.Sql4Cds.LanguageServer.Capabilities.Contracts;
 using MarkMpn.Sql4Cds.LanguageServer.Connection;
 using MarkMpn.Sql4Cds.LanguageServer.Pptb;
 using MarkMpn.Sql4Cds.LanguageServer.QueryExecution;
+using MarkMpn.Sql4Cds.TestsBase.NetCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.Tests
 {
     [TestClass]
-    public class ClientInfoTests
+    public class ClientInfoTests : FakeXrmEasyTestsBase
     {
         [DataTestMethod]
         [DataRow("VS Code", "9.4.0", "VS Code")]
@@ -34,13 +32,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             handler.HandleInitialize(request);
             Assert.AreEqual(expected, manager.ApplicationName);
 
-            // Avoid authentication and metadata requests when creating test connections.
-            var source = (DataSourceWithInfo)RuntimeHelpers.GetUninitializedObject(typeof(DataSourceWithInfo));
-            source.DefaultCollation = Collation.USEnglish;
-            manager._dataSources["test"] = source;
+            manager._dataSources[_dataSource.Name] = new DataSourceWithInfo(_dataSource.Connection, "https://contoso.crm.dynamics.com", null, _dataSource.Name);
             foreach (var owner in new[] { "test://editor/1", "test://editor/2" })
             {
-                manager._connectedDataSource[owner] = "test";
+                manager._connectedDataSource[owner] = _dataSource.Name;
                 var connection = manager.GetConnection(owner).Connection;
                 using (connection)
                 {
