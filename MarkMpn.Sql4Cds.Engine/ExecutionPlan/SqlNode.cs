@@ -12,6 +12,8 @@ using MarkMpn.Sql4Cds.Engine.Visitors;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk;
+using System.Text;
+
 #if NETCOREAPP
 using Microsoft.PowerPlatform.Dataverse.Client;
 #else
@@ -120,6 +122,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     var cmd = con.CreateCommand();
                     cmd.CommandTimeout = (int)TimeSpan.FromMinutes(2).TotalSeconds;
                     cmd.CommandText = ApplyCommandBehavior(Sql, behavior, context);
+                    cmd.CommandText = RetrieveParameterValues(context, cmd.CommandText, out var identifierColumnName);
 
                     foreach (var paramValue in context.ParameterValues)
                     {
@@ -138,12 +141,17 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                             param.Value = paramValue.Value;
 
                         if (paramValue.Value.IsNull)
-                            param.Value = "";
+                        {
+                            // TDS Endpoint doesn't appear to recognise null parameter values, so set it to a
+                            // default value and reset it to null at the start of the query.
+                            cmd.CommandText = $"SET {param.ParameterName} = NULL;\r\n" + cmd.CommandText;
+                            var paramType = context.ParameterTypes[paramValue.Key];
+                            param.Value = _sampleValues[paramType.ToNetType(out _)];
+                        }
 
                         cmd.Parameters.Add(param);
                     }
 
-                    context.Options.CancellationToken.Register(() => cmd.Cancel());
                     if (Parent == null)
                     {
                         cmd.StatementCompleted += (s, e) =>
@@ -152,7 +160,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                         };
                     }
 
-                    return new SqlDataReaderWrapper(con, cmd, behavior | CommandBehavior.CloseConnection, this, context.Options.CancellationToken);
+                    return new SqlDataReaderWrapper(con, cmd, behavior | CommandBehavior.CloseConnection, this, context.Options.CancellationToken, context, identifierColumnName);
                 }
                 catch (SqlException ex)
                 {
@@ -176,6 +184,72 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     };
                 }
             }
+        }
+
+        private string RetrieveParameterValues(NodeExecutionContext context, string commandText, out string identifierColumnName)
+        {
+            identifierColumnName = null;
+
+            // If the command declares or sets any variables, read the new values for them back out at the end so we
+            // can persist them in the execution context. This mirrors typical SQL Server behavior where the variable
+            // values are scoped to a batch, so a value calculated within a TDS SELECT statement can be used in a later
+            // DML statement in the same batch
+            if (!commandText.Contains("@"))
+                return commandText;
+
+            var parser = new TSql160Parser(false);
+            var script = (TSqlScript)parser.Parse(new StringReader(commandText), out _);
+            var visitor = new VariableAssignmentVisitor();
+            script.Accept(visitor);
+
+            // Check if the script also sets any variable values that we will need to capture at the end of the script.
+            if (visitor.Variables.Count == 0)
+                return commandText;
+            
+            // We will create new resultsets in the output that we don't want to be visible to the caller.
+            // Flag them by the presence of a uniquely named column
+            identifierColumnName = Guid.NewGuid().ToString();
+
+            // We will produce one resultset per variable that is being set, so that it can return it as the correct data type
+            // We can't return them all in a single sql_variable type as that can't support long strings.
+            var builder = new StringBuilder(commandText);
+
+            foreach (var variable in visitor.Variables)
+            {
+                var select = new SelectStatement
+                {
+                    QueryExpression = new QuerySpecification
+                    {
+                        SelectElements =
+                        {
+                            new SelectScalarExpression
+                            {
+                                Expression = new IntegerLiteral { Value = "1" },
+                                ColumnName = CreateColumnName(identifierColumnName)
+                            },
+                            new SelectScalarExpression
+                            {
+                                Expression = new StringLiteral { Value = variable },
+                                ColumnName = CreateColumnName("Name")
+                            },
+                            new SelectScalarExpression
+                            {
+                                Expression = new ConvertCall { Parameter = new VariableReference { Name = variable }, DataType = context.ParameterTypes[variable] },
+                                ColumnName = CreateColumnName("Value")
+                            }
+                        }
+                    }
+                };
+
+                builder.Append("\r\n\r\n" + select.ToSql());
+            }
+
+            return builder.ToString();
+        }
+
+        private IdentifierOrValueExpression CreateColumnName(string name)
+        {
+            return new IdentifierOrValueExpression { Identifier = new Identifier { Value = name, QuoteType = QuoteType.SquareBracket } };
         }
 
         internal static string ApplyCommandBehavior(string sql, CommandBehavior behavior, NodeExecutionContext context)

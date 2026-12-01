@@ -562,8 +562,10 @@ namespace MarkMpn.Sql4Cds.XTB
                     .Select(ds =>
                     {
                         EntityCache.TryGetEntities(ds.ConnectionDetail.MetadataCacheLoader, ds.Connection, out _);
-                        var clone = ds.Clone();
-                        clone.Metadata = new MetaMetadataCache(ds.Metadata);
+                        var clone = new DataSource(ds.Name, ds.Connection, new MetaMetadataCache(ds.Metadata), ds.TableSizeCache, ds.MessageCache, ds.Version)
+                        {
+                            SessionToken = ds.SessionToken
+                        };
                         return clone;
                     })
                     .ToDictionary(ds => ds.Name, StringComparer.OrdinalIgnoreCase);
@@ -682,8 +684,10 @@ namespace MarkMpn.Sql4Cds.XTB
                     .Select(ds =>
                     {
                         EntityCache.TryGetEntities(ds.ConnectionDetail.MetadataCacheLoader, ds.Connection, out _);
-                        var clone = ds.Clone();
-                        clone.Metadata = new MetaMetadataCache(ds.Metadata);
+                        var clone = new DataSource(ds.Name, ds.Connection, new MetaMetadataCache(ds.Metadata), ds.TableSizeCache, ds.MessageCache, ds.Version)
+                        {
+                            SessionToken = ds.SessionToken
+                        };
                         return clone;
                     })
                     .ToDictionary(ds => ds.Name, StringComparer.OrdinalIgnoreCase);

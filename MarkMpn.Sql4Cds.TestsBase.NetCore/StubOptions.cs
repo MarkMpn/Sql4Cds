@@ -1,15 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using Microsoft.Xrm.Sdk.Metadata;
-using Microsoft.Xrm.Sdk.Query;
+﻿using MarkMpn.Sql4Cds.Engine;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
-    class StubOptions : IQueryExecutionOptions
+    public class StubOptions : IQueryExecutionOptions
     {
         CancellationToken IQueryExecutionOptions.CancellationToken => CancellationToken.None;
 

@@ -1,13 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     public class FakeXrmDataSource : DataSource
     {
@@ -36,6 +32,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
 
         public FakeXrmDataSource(IOrganizationService org, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages)
             : base(org, metadata, tableSize, messages)
+        {
+            _joinOperators = new List<JoinOperator> { JoinOperator.Inner, JoinOperator.LeftOuter };
+        }
+
+        public FakeXrmDataSource(string name, IOrganizationService org, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages)
+            : base(name, org, metadata, tableSize, messages, org.GetConnectedOrgVersion())
         {
             _joinOperators = new List<JoinOperator> { JoinOperator.Inner, JoinOperator.LeftOuter };
         }

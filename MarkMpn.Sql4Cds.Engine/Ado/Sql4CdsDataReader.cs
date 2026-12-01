@@ -7,6 +7,7 @@ using System.Data.SqlTypes;
 using System.Linq;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
+using Microsoft.Xrm.Sdk;
 
 namespace MarkMpn.Sql4Cds.Engine
 {
@@ -160,10 +161,20 @@ namespace MarkMpn.Sql4Cds.Engine
                         {
                             _readerQuery = (IDataReaderExecutionPlanNode)dataSetNode.Clone();
                             _reader = _readerQuery.Execute(_context, _behavior);
-                            _resultSetsReturned++;
-                            _rows = 0;
-                            _instructionPointer++;
-                            return true;
+
+                            // Reader might only have been used internally to update variable values, so check if it
+                            // has already been closed
+                            if (_reader.IsClosed)
+                            {
+                                _reader = null;
+                            }
+                            else
+                            {
+                                _resultSetsReturned++;
+                                _rows = 0;
+                                _instructionPointer++;
+                                return true;
+                            }
                         }
                         else
                         {
@@ -462,7 +473,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
             var type = _reader.GetDataTypeName(ordinal);
 
-            if (_connection.ReturnEntityReferenceAsGuid && type == typeof(SqlEntityReference).FullName)
+            if (_connection.ReturnEntityReferenceAsGuid && (type == typeof(SqlEntityReference).FullName || type == typeof(EntityReference).Name))
                 type = "uniqueidentifier";
 
             return type;

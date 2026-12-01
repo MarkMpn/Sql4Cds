@@ -32,7 +32,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             }).ToArray();
             metadata.SetSealedPropertyValue(nameof(metadata.Attributes), metadata.Attributes.Concat(parties).ToArray());
             var service = new PartyService(_service, webApi);
-            _localDataSource.Connection = service;
+            _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             using (var connection = new Sql4CdsConnection(_localDataSources))
             using (var command = connection.CreateCommand())
             {
@@ -94,7 +94,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         public void OrdinaryWebApiUpdatesDoNotReadOrIncludePartyLists()
         {
             var service = new PartyService(_service, true);
-            _localDataSource.Connection = service;
+            _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             using (var connection = new Sql4CdsConnection(_localDataSources))
             using (var command = connection.CreateCommand())
             {

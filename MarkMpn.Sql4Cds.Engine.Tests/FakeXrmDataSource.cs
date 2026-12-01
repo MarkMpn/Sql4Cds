@@ -40,6 +40,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             _joinOperators = new List<JoinOperator> { JoinOperator.Inner, JoinOperator.LeftOuter };
         }
 
+        public FakeXrmDataSource(string name, IOrganizationService org, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages)
+            : base(name, org, metadata, tableSize, messages, org.GetConnectedOrgVersion())
+        {
+            _joinOperators = new List<JoinOperator> { JoinOperator.Inner, JoinOperator.LeftOuter };
+        }
+
         public override bool ColumnComparisonAvailable => _columnComparisonAvailable;
 
         public override bool CrossTableColumnComparisonAvailable => _columnComparisonAvailable;

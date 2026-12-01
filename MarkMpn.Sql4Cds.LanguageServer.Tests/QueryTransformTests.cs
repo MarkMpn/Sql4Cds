@@ -180,11 +180,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                     new JObject { ["@odata.type"] = "#Microsoft.Dynamics.CRM.StringAttributeMetadata", ["LogicalName"] = "name", ["AttributeType"] = "String", ["ColumnNumber"] = 2, ["MaxLength"] = 100, ["IsValidForRead"] = true,
                         ["DisplayName"] = new JObject { ["UserLocalizedLabel"] = new JObject { ["Label"] = "Account Name", ["LanguageCode"] = 1033 } } })
             });
-            var dataSource = new DataSource
+            var dataSource = new DataSource("test", null, metadata, new TableSizes(), null, new Version("9.2"))
             {
-                Name = "test",
-                Metadata = metadata,
-                TableSizeCache = new TableSizes(),
                 DefaultCollation = Collation.USEnglish
             };
             dataSources = new Dictionary<string, DataSource> { ["test"] = dataSource };

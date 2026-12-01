@@ -1029,13 +1029,13 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
 
         private IDictionary<string, DataSource> GetDataSources(XrmFakedContext context)
         {
-            var dataSource = new DataSource
+            var service = context.GetOrganizationService();
+            var dataSource = new DataSource("local", service,
+                new AttributeMetadataCache(service),
+                new StubTableSizeCache(),
+                new StubMessageCache(),
+                service.GetConnectedOrgVersion())
             {
-                Name = "local",
-                Connection = context.GetOrganizationService(),
-                Metadata = new AttributeMetadataCache(context.GetOrganizationService()),
-                TableSizeCache = new StubTableSizeCache(),
-                MessageCache = new StubMessageCache(),
                 DefaultCollation = Collation.USEnglish
             };
 
@@ -2304,9 +2304,11 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         private void BuildTDSQuery(Action<ExecutionPlanBuilder> action)
         {
             var ds = _localDataSources["local"];
-            var con = ds.Connection;
-            ds.Connection = null;
-            ds.DefaultCollation = Collation.USEnglish;
+            var tdsDataSource = new DataSource(ds.Name, null, ds.Metadata, ds.TableSizeCache, ds.MessageCache, ds.Version)
+            {
+                DefaultCollation = Collation.USEnglish
+            };
+            _localDataSources["local"] = tdsDataSource;
             try
             {
                 var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, new OptionsWrapper(this) { UseTDSEndpoint = true }), new OptionsWrapper(this) { UseTDSEndpoint = true });
@@ -2314,7 +2316,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             }
             finally
             {
-                ds.Connection = con;
+                _localDataSources["local"] = ds;
             }
         }
 

@@ -6,13 +6,21 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.Shell;
 
-namespace MarkMpn.Sql4Cds.SSMS
+namespace MarkMpn.Sql4Cds.SSMS.Reflection
 {
     abstract class ReflectionObjectBase
     {
         protected ReflectionObjectBase(object obj)
         {
             Target = obj;
+        }
+
+        protected ReflectionObjectBase(string typeName, params object[] parameters)
+        {
+            var type = Type.GetType(typeName);
+            var parameterTypes = parameters.Select(p => p.GetType()).ToArray();
+            var constructor = type.GetConstructor(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance, null, parameterTypes, null);
+            Target = constructor.Invoke(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.CreateInstance, null, parameters, null);
         }
 
         public object Target { get; }

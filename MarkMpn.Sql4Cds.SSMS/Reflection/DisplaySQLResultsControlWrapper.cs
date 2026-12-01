@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.SqlServer.Management.QueryExecution;
 
-namespace MarkMpn.Sql4Cds.SSMS
+namespace MarkMpn.Sql4Cds.SSMS.Reflection
 {
     class DisplaySQLResultsControlWrapper : ReflectionObjectBase
     {
@@ -41,9 +41,12 @@ namespace MarkMpn.Sql4Cds.SSMS
         public DisplaySQLResultsControlWrapper(object obj) : base(obj)
         {
             ResultsTabCtrl = (TabControl) GetField(obj, "m_resultsTabCtrl");
+            QESQLBatchConsumer = new IQESQLBatchConsumerWrapper(GetField(obj, "m_batchConsumer"));
         }
 
         public TabControl ResultsTabCtrl { get; }
+
+        public IQESQLBatchConsumerWrapper QESQLBatchConsumer { get; }
 
         public void StartExecution()
         {

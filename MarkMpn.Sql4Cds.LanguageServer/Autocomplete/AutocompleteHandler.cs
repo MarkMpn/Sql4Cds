@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -44,20 +45,12 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
             var lines = doc.Split('\n');
             var pos = lines.Take(request.Position.Line).Sum(line => line.Length + 1) + request.Position.Character - 1;
             var con = _con.GetConnection(request.TextDocument.Uri.ToString());
-            var cons = _con.GetAllConnections();
-            var acds = new Dictionary<string, DataSource>();
 
             if (con == null)
                 return Array.Empty<CompletionItem>();
 
-            foreach (var c in cons)
-            {
-                var clone = c.Value.Clone();
-                clone.Metadata = new MetaMetadataCache(c.Value.Metadata);
-                acds.Add(c.Key, clone);
-            }
-            var ac = new SqlAutocomplete(acds, con.DataSource.Name, con.Connection.ColumnOrdering);
-            var suggestions = ac.GetSuggestions(doc, pos);
+            var suggestions = GetSuggestions(con, doc, pos);
+
             return suggestions
                 .Select(s => new CompletionItem
                 {
@@ -81,20 +74,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
                 return null;
 
             var con = _con.GetConnection(request.TextDocument.Uri.ToString());
-            var cons = _con.GetAllConnections();
-            var acds = new Dictionary<string, DataSource>();
 
             if (con == null)
                 return null;
 
-            foreach (var c in cons)
-            {
-                var clone = c.Value.Clone();
-                clone.Metadata = new MetaMetadataCache(c.Value.Metadata);
-                acds.Add(c.Key, clone);
-            }
-            var ac = new SqlAutocomplete(acds, con.DataSource.Name, con.Connection.ColumnOrdering);
-            var suggestions = ac.GetSuggestions(doc, pos);
+            var suggestions = GetSuggestions(con, doc, pos);
             var exactSuggestions = suggestions.Where(suggestion => suggestion.Text.Length <= wordEnd.Index && doc.Substring(wordEnd.Index - suggestion.CompareText.Length, suggestion.CompareText.Length).Equals(suggestion.CompareText, StringComparison.OrdinalIgnoreCase)).ToList();
 
             if (exactSuggestions.Count != 1)
@@ -117,6 +101,25 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
                 },
                 Contents = new MarkupContent { Kind = MarkupKind.Markdown, Value = "**" + exactSuggestions[0].ToolTipTitle + "**\r\n\r\n" + exactSuggestions[0].ToolTipText }
             };
+        }
+
+        private IEnumerable<SqlAutocomplete.SqlAutocompleteItem> GetSuggestions(Session con, string doc, int pos)
+        {
+            var cons = _con.GetAllConnections();
+            var acds = new Dictionary<string, DataSource>();
+
+            foreach (var c in cons)
+            {
+                var clone = new DataSource(c.Value.Name, c.Value.Connection, new MetaMetadataCache(c.Value.Metadata), c.Value.TableSizeCache, c.Value.MessageCache, c.Value.Version)
+                {
+                    SessionToken = c.Value.SessionToken
+                };
+                acds.Add(c.Key, clone);
+            }
+            var ac = new SqlAutocomplete(acds, con.DataSource.Name, con.Connection.ColumnOrdering);
+            var suggestions = ac.GetSuggestions(doc, pos);
+
+            return suggestions;
         }
 
         internal static CompletionItemKind GetCompletionItemKind(AutocompleteItemKind kind)

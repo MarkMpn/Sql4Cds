@@ -1,8 +1,7 @@
 ﻿using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Client;
-using System;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore.Metadata
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore.Metadata
 {
     [EntityLogicalName("contact")]
     class Contact

@@ -112,7 +112,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
 
             _dataSources = new[] { _dataSource, _dataSource2, _dataSource3 }.ToDictionary(ds => ds.Name, ds => (DataSource)ds);
 
-            _localDataSource = new FakeXrmDataSource(_service, new AttributeMetadataCache(_service), new StubTableSizeCache(), new StubMessageCache()) { Name = "local" };
+            _localDataSource = new FakeXrmDataSource("local", _service, new AttributeMetadataCache(_service), new StubTableSizeCache(), new StubMessageCache());
             _localDataSources = new Dictionary<string, DataSource>
             {
                 ["local"] = _localDataSource

@@ -1,11 +1,8 @@
-﻿using System;
-using FakeXrmEasy;
-using FakeXrmEasy.Abstractions;
+﻿using FakeXrmEasy.Abstractions;
 using FakeXrmEasy.Abstractions.FakeMessageExecutors;
-using FakeXrmEasy.FakeMessageExecutors;
 using Microsoft.Xrm.Sdk;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     internal class SetStateMessageExecutor : IFakeMessageExecutor
     {

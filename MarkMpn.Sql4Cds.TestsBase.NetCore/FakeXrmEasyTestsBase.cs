@@ -1,30 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.SqlTypes;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
-using System.Xml.Serialization;
-using FakeXrmEasy;
 using FakeXrmEasy.Abstractions;
 using FakeXrmEasy.Extensions;
 using FakeXrmEasy.FakeMessageExecutors;
 using FakeXrmEasy.Middleware;
 using FakeXrmEasy.Middleware.Crud;
 using FakeXrmEasy.Middleware.Messages;
-using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
+using MarkMpn.Sql4Cds.Engine;
+using MarkMpn.Sql4Cds.TestsBase.NetCore.Metadata;
 using Microsoft.Crm.Sdk.Messages;
-using Microsoft.Testing.Platform.Extensions.TestFramework;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 
-namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
+namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 {
     public class FakeXrmEasyTestsBase
     {
@@ -40,38 +30,6 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
         protected readonly IDictionary<string, DataSource> _dataSources;
         protected readonly FakeXrmDataSource _localDataSource;
         protected readonly IDictionary<string, DataSource> _localDataSources;
-
-        static FakeXrmEasyTestsBase()
-        {
-            // Microsoft.Xrm.Sdk has a reference to System.Text.Json 6.0.0.2 but the NuGet package pulls in 6.0.0.7,
-            // which causes a runtime error. Redirect the assembly to the newer version.
-            //RedirectAssembly("System.Text.Json", new Version("6.0.0.7"), "cc7b13ffcd2ddd51");
-        }
-
-        // https://stackoverflow.com/questions/5646306/is-it-possible-to-create-a-binding-redirect-at-runtime
-        private static void RedirectAssembly(string shortName, Version targetVersion, string publicKeyToken)
-        {
-            ResolveEventHandler handler = null;
-
-            handler = (sender, args) => {
-                // Use latest strong name & version when trying to load SDK assemblies
-                var requestedAssembly = new AssemblyName(args.Name);
-                if (requestedAssembly.Name != shortName)
-                    return null;
-
-                Debug.WriteLine("Redirecting assembly load of " + args.Name
-                              + ",\tloaded by " + (args.RequestingAssembly == null ? "(unknown)" : args.RequestingAssembly.FullName));
-
-                requestedAssembly.Version = targetVersion;
-                requestedAssembly.SetPublicKeyToken(new AssemblyName("x, PublicKeyToken=" + publicKeyToken).GetPublicKeyToken());
-                requestedAssembly.CultureInfo = CultureInfo.InvariantCulture;
-
-                AppDomain.CurrentDomain.AssemblyResolve -= handler;
-
-                return Assembly.Load(requestedAssembly);
-            };
-            AppDomain.CurrentDomain.AssemblyResolve += handler;
-        }
 
         public FakeXrmEasyTestsBase()
         {
@@ -95,7 +53,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
 
             _dataSources = new[] { _dataSource, _dataSource2, _dataSource3 }.ToDictionary(ds => ds.Name, ds => (DataSource)ds);
 
-            _localDataSource = new FakeXrmDataSource(_service, new AttributeMetadataCache(_service), new StubTableSizeCache(), new StubMessageCache()) { Name = "local" };
+            _localDataSource = new FakeXrmDataSource("local", _service, new AttributeMetadataCache(_service), new StubTableSizeCache(), new StubMessageCache());
             _localDataSources = new Dictionary<string, DataSource>
             {
                 ["local"] = _localDataSource
@@ -134,14 +92,28 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
                 .UseCrud()
                 .AddFakeMessageExecutor<RetrieveVersionRequest>(new RetrieveVersionRequestExecutor())
                 .AddFakeMessageExecutor<RetrieveAllOptionSetsRequest>(new RetrieveAllOptionSetsHandler())
-                .AddGenericFakeMessageExecutor(SampleMessageExecutor.MessageName, new SampleMessageExecutor())
+                //.AddGenericFakeMessageExecutor(SampleMessageExecutor.MessageName, new SampleMessageExecutor())
                 .AddGenericFakeMessageExecutor(SetStateMessageExecutor.MessageName, new SetStateMessageExecutor())
-                .AddGenericFakeMessageExecutor(ExpandoMessageExecutor.MessageName, new ExpandoMessageExecutor())
+                //.AddGenericFakeMessageExecutor(ExpandoMessageExecutor.MessageName, new ExpandoMessageExecutor())
+                .AddGenericFakeMessageExecutor(WhoAmIMessageExecutor.MessageName, new WhoAmIMessageExecutor())
                 .UseMessages()
                 .SetLicense(FakeXrmEasy.Abstractions.Enums.FakeXrmEasyLicense.RPL_1_5)
                 .Build();
             context.InitializeMetadata(Assembly.GetExecutingAssembly());
+            AddUser(context);
             return context;
+        }
+
+        private void AddUser(IXrmFakedContext context)
+        {
+            var user = new Entity("systemuser")
+            {
+                Id = Guid.NewGuid()
+            };
+            user["systemuserid"] = user.Id;
+
+            context.CallerProperties.CallerId = user.ToEntityReference();
+            context.AddEntity(user);
         }
 
         private void AddOrganization(IXrmFakedContext context, string name, int lcid)
@@ -153,6 +125,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
                 ["localeid"] = lcid
             };
             org["organizationid"] = org.Id;
+
+            foreach (var user in context.CreateQuery("systemuser"))
+            {
+                user["organizationid"] = org.ToEntityReference();
+                context.UpdateEntity(user);
+            }
 
             context.Initialize(org);
         }
@@ -255,9 +233,9 @@ namespace MarkMpn.Sql4Cds.Engine.Tests.NetCore
                     {
                         Options =
                         {
-                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(Metadata.New_OptionSet.Value1.ToString(), 1033) }, (int) Metadata.New_OptionSet.Value1),
-                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(Metadata.New_OptionSet.Value2.ToString(), 1033) }, (int) Metadata.New_OptionSet.Value2),
-                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(Metadata.New_OptionSet.Value3.ToString(), 1033) }, (int) Metadata.New_OptionSet.Value3)
+                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(New_OptionSet.Value1.ToString(), 1033) }, (int) New_OptionSet.Value1),
+                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(New_OptionSet.Value2.ToString(), 1033) }, (int) New_OptionSet.Value2),
+                            new OptionMetadata(new Label { UserLocalizedLabel = new LocalizedLabel(New_OptionSet.Value3.ToString(), 1033) }, (int) New_OptionSet.Value3)
                         }
                     };
                 }

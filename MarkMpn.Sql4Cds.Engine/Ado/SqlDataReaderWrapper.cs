@@ -3,6 +3,7 @@ using System.Collections;
 using System.Data;
 using System.Data.Common;
 using System.Data.SqlClient;
+using System.Data.SqlTypes;
 using System.Threading;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 
@@ -14,18 +15,25 @@ namespace MarkMpn.Sql4Cds.Engine
         private readonly SqlCommand _sqlCommand;
         private SqlDataReader _sqlDataReader;
         private readonly SqlNode _node;
+        private readonly NodeExecutionContext _context;
+        private readonly string _variableValuesIdentifierColumn;
+        private readonly CancellationTokenRegistration _cancellationRegistration;
 
-        public SqlDataReaderWrapper(SqlConnection sqlConnection, SqlCommand sqlCommand, CommandBehavior behavior, SqlNode node, CancellationToken cancellationToken)
+        public SqlDataReaderWrapper(SqlConnection sqlConnection, SqlCommand sqlCommand, CommandBehavior behavior, SqlNode node, CancellationToken cancellationToken, NodeExecutionContext context, string variableValuesIdentifierColumn)
         {
             _sqlConnection = sqlConnection;
             _sqlCommand = sqlCommand;
-            cancellationToken.Register(() => _sqlCommand.Cancel());
+            _context = context;
+            _variableValuesIdentifierColumn = variableValuesIdentifierColumn;
+            _cancellationRegistration = cancellationToken.Register(() => _sqlCommand.Cancel());
 
             _node = node;
             HandleException(() => _sqlDataReader = sqlCommand.ExecuteReader(behavior));
 
             foreach (SqlParameter parameter in sqlCommand.Parameters)
                 _node.Parameters.Add(parameter.ParameterName);
+
+            TryConsumeVariablesResultSet();
         }
 
         public IRootExecutionPlanNode CurrentResultQuery => _node;
@@ -171,7 +179,12 @@ namespace MarkMpn.Sql4Cds.Engine
 
         public override bool NextResult()
         {
-            return HandleException(() => _sqlDataReader.NextResult());
+            var result = HandleException(() => _sqlDataReader.NextResult());
+
+            if (result)
+                result = !TryConsumeVariablesResultSet();
+
+            return result;
         }
 
         public override bool Read()
@@ -198,6 +211,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 _sqlDataReader.Close();
                 _sqlCommand.Dispose();
                 _sqlConnection.Dispose();
+                _cancellationRegistration.Dispose();
             }
         }
 
@@ -212,6 +226,34 @@ namespace MarkMpn.Sql4Cds.Engine
                 var error = new Sql4CdsError(ex.Class, ex.LineNumber + _node.LineNumber - 1, ex.Number, String.IsNullOrEmpty(ex.Procedure) ? null : ex.Procedure, ex.Server, ex.State, ex.Message);
                 throw new Sql4CdsException(error, new QueryExecutionException(error, ex) { Node = _node });
             }
+        }
+
+        private bool TryConsumeVariablesResultSet()
+        {
+            // If we have a resultset with the first column being our unique identifier column, then this is a resultset
+            // containing variable values. Read them and store them in the execution context
+            var consumed = false;
+
+            while (_variableValuesIdentifierColumn != null && FieldCount == 3 && GetName(0) == _variableValuesIdentifierColumn)
+            {
+                consumed = true;
+
+                if (!Read())
+                    throw new Sql4CdsException(Sql4CdsError.InternalError("Missing expected variable value in return dataset"));
+                
+                var name = GetString(1);
+                var value = GetProviderSpecificValue(2);
+
+                _context.ParameterValues[name] = (INullable)value;
+
+                if (!HandleException(() => _sqlDataReader.NextResult()))
+                {
+                    Close();
+                    break;
+                }
+            }
+
+            return consumed;
         }
     }
 }

@@ -8,7 +8,7 @@ using Microsoft.SqlServer.Management.QueryExecution;
 using Microsoft.SqlServer.Management.Smo.RegSvrEnum;
 using Microsoft.VisualStudio.Shell;
 
-namespace MarkMpn.Sql4Cds.SSMS
+namespace MarkMpn.Sql4Cds.SSMS.Reflection
 {
     class SqlScriptEditorControlWrapper : ReflectionObjectBase
     {

@@ -6,14 +6,12 @@ using System.Windows.Forms;
 using EnvDTE;
 using EnvDTE80;
 using MarkMpn.Sql4Cds.Controls;
-//using MarkMpn.Sql4Cds.Controls;
 using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
+using MarkMpn.Sql4Cds.SSMS.Reflection;
 using Microsoft.SqlServer.Management.QueryExecution;
 using Microsoft.SqlServer.Management.UI.VSIntegration;
-using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Shell.Interop;
 
 namespace MarkMpn.Sql4Cds.SSMS
 {
@@ -88,14 +86,12 @@ namespace MarkMpn.Sql4Cds.SSMS
 
                 // Store the options being used for these queries so we can cancel them later
                 var dataSource = GetDataSource();
-
-                using (var con = new Sql4CdsConnection(new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase) { [dataSource.Name] = dataSource }))
+                var con = GetConnection(dataSource);
                 using (var cmd = con.CreateCommand())
                 {
-                    con.ApplicationName = "SSMS";
                     cmd.CommandTimeout = 0;
                     var options = new QueryExecutionOptions(sqlScriptEditorControl, Package.Settings, true, cmd);
-                    options.ApplySettings(con);
+                    var revert = options.ApplySettings(con);
                     cmd.CommandText = sql;
 
                     try
@@ -104,13 +100,17 @@ namespace MarkMpn.Sql4Cds.SSMS
                     }
                     catch (Exception ex)
                     {
+                        revert.Dispose();
                         CancelDefault = true;
                         ShowError(sqlScriptEditorControl, textSpan, ex);
                         return;
                     }
 
                     if (cmd.UseTDSEndpointDirectly)
+                    {
+                        revert.Dispose();
                         return;
+                    }
 
                     // We need to execute the DML statements directly
                     CancelDefault = true;
@@ -125,17 +125,24 @@ namespace MarkMpn.Sql4Cds.SSMS
                     var doc = ActiveDocument;
                     var resultFlag = 0;
                     var tabPage = sqlScriptEditorControl.IsWithShowPlan ? AddShowPlanTab(sqlScriptEditorControl) : null;
-
-                    con.InfoMessage += (s, msg) =>
+                    
+                    var infoMessageHandler = new EventHandler<InfoMessageEventArgs>((s, msg) =>
                     {
                         var message = msg.Message.Message;
 
                         if (msg.Message.Class != 0 && msg.Message.Class != 10)
-                            message += $"\r\nMsg {msg.Message.Number}, Level {msg.Message.Class}, State {msg.Message.State}";
+                        {
+                            var detailedMessage = $"\r\nMsg {msg.Message.Number}, Level {msg.Message.Class}, State {msg.Message.State}";
+                            sqlScriptEditorControl.Results.QESQLBatchConsumer.OnMessage(this, new QESQLBatchMessageEventArgsWrapper(detailedMessage, message));
+                        }
+                        else
+                        {
+                            sqlScriptEditorControl.Results.QESQLBatchConsumer.OnMessage(this, new QESQLBatchMessageEventArgsWrapper(message));
+                        }
 
-                        sqlScriptEditorControl.Results.AddStringToMessages(message + "\r\n\r\n");
                         resultFlag |= 1; // Success
-                    };
+                    });
+                    con.InfoMessage += infoMessageHandler;
 
                     cmd.StatementCompleted += (s, stmt) =>
                     {
@@ -143,48 +150,69 @@ namespace MarkMpn.Sql4Cds.SSMS
                             ShowPlan(sqlScriptEditorControl, tabPage, stmt.Statement, dataSource, true, null);
 
                         if (stmt.Message != null)
-                            sqlScriptEditorControl.Results.AddStringToMessages(stmt.Message + "\r\n\r\n");
+                        {
+                            sqlScriptEditorControl.Results.QESQLBatchConsumer.OnMessage(this, new QESQLBatchMessageEventArgsWrapper(stmt.Message));
+                            sqlScriptEditorControl.Results.QESQLBatchConsumer.OnStatementCompleted(this, new QESQLBatchStatementCompletedEventArgsWrapper(stmt.RecordsAffected, false));
+                        }
 
                         resultFlag |= 1; // Success
                     };
-
+                    
                     // Run the queries in a background thread
                     options.Task = System.Threading.Tasks.Task.Run(async () =>
                     {
                         try
                         {
-                            // SSMS grid doesn't know how to show entity references, so show as simple guids
-                            con.ReturnEntityReferenceAsGuid = true;
-
                             using (var reader = await cmd.ExecuteReaderAsync())
                             {
                                 while (!reader.IsClosed)
                                 {
                                     var resultSet = QEResultSetWrapper.Create(reader);
-                                    resultSet.Initialize(false);
 
-                                    var gridContainer = ResultSetAndGridContainerWrapper.Create(resultSet, true, 1024);
-                                    sqlScriptEditorControl.Results.AddGridContainer(gridContainer);
-                                    gridContainer.StartRetrievingData();
-                                    gridContainer.UpdateGrid();
+                                    sqlScriptEditorControl.Results.QESQLBatchConsumer.OnNewResultSet(this, new QESQLBatchNewResultSetEventArgsWrapper(resultSet));
+                                    sqlScriptEditorControl.Results.QESQLBatchConsumer.OnFinishedProcessingResultSet(this, EventArgs.Empty);
 
                                     if (!await reader.NextResultAsync())
                                         break;
                                 }
                             }
                         }
-                        catch (Exception ex)
+                        catch (Sql4CdsException ex)
                         {
-                            AddException(sqlScriptEditorControl, textSpan, ex);
+                            foreach (var error in ex.Errors)
+                            {
+                                string detailedMessage;
 
-                            if (ex is Sql4CdsException sqlEx && sqlEx.InnerException is QueryExecutionException qee && tabPage != null)
+                                if (error.Class > 10)
+                                    detailedMessage = $"Msg {error.Number}, Level {error.Class}, State {error.State}, Line {error.LineNumber}";
+                                else
+                                    detailedMessage = $"Msg {error.Number}, Level {error.Class}, State {error.State}";
+
+                                sqlScriptEditorControl.Results.QESQLBatchConsumer.OnErrorMessage(this, new QESQLBatchErrorMessageEventArgsWrapper(detailedMessage, error.Message, error.LineNumber, textSpan));
+                            }
+
+                            if (ex.InnerException is QueryExecutionException qee && tabPage != null)
                                 ShowPlan(sqlScriptEditorControl, tabPage, GetRootNode(qee.Node), dataSource, true, qee);
 
                             resultFlag |= 2; // Failure
                         }
+                        catch (Exception ex)
+                        {
+                            sqlScriptEditorControl.Results.QESQLBatchConsumer.OnErrorMessage(this, new QESQLBatchErrorMessageEventArgsWrapper("", ex.Message));
+
+                            resultFlag |= 2; // Failure
+                        }
+                        finally
+                        {
+                            con.InfoMessage -= infoMessageHandler;
+                            revert.Dispose();
+                        }
 
                         if (options.IsCancelled)
+                        {
+                            sqlScriptEditorControl.Results.QESQLBatchConsumer.OnCancelling(this, EventArgs.Empty);
                             resultFlag = 4; // Cancel
+                        }
 
                         await Package.JoinableTaskFactory.SwitchToMainThreadAsync();
 
@@ -244,45 +272,46 @@ namespace MarkMpn.Sql4Cds.SSMS
 
                 // Store the options being used for these queries so we can cancel them later
                 var dataSource = GetDataSource();
+                var con = GetConnection(dataSource);
 
-                using (var con = new Sql4CdsConnection(new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase) { [dataSource.Name] = dataSource }))
                 using (var cmd = con.CreateCommand())
                 {
-                    con.ApplicationName = "SSMS";
                     var options = new QueryExecutionOptions(sqlScriptEditorControl, Package.Settings, !Package.Settings.ShowFetchXMLInEstimatedExecutionPlans, cmd);
-                    options.ApplySettings(con);
-                    cmd.CommandText = sql;
-
-                    IRootExecutionPlanNode[] plans;
-
-                    try
+                    using (var revert = options.ApplySettings(con))
                     {
-                        plans = cmd.GeneratePlan(false);
-                    }
-                    catch (Exception ex)
-                    {
+                        cmd.CommandText = sql;
+
+                        IRootExecutionPlanNode[] plans;
+
+                        try
+                        {
+                            plans = cmd.GeneratePlan(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            CancelDefault = true;
+                            ShowError(sqlScriptEditorControl, textSpan, ex);
+                            return;
+                        }
+
                         CancelDefault = true;
-                        ShowError(sqlScriptEditorControl, textSpan, ex);
-                        return;
+
+                        // Show the queries starting to run
+                        sqlScriptEditorControl.StandardPrepareBeforeExecute();
+                        sqlScriptEditorControl.OnExecutionStarted(sqlScriptEditorControl, EventArgs.Empty);
+                        sqlScriptEditorControl.ToggleResultsControl(true);
+                        sqlScriptEditorControl.Results.StartExecution();
+
+                        var tabPage = AddShowPlanTab(sqlScriptEditorControl);
+                        sqlScriptEditorControl.Results.ResultsTabCtrl.SelectedTab = tabPage;
+
+                        foreach (var query in plans)
+                            ShowPlan(sqlScriptEditorControl, tabPage, query, dataSource, false, null);
+
+                        var resultFlag = 1; // Success
+
+                        sqlScriptEditorControl.Results.OnSqlExecutionCompletedInt(resultFlag);
                     }
-
-                    CancelDefault = true;
-
-                    // Show the queries starting to run
-                    sqlScriptEditorControl.StandardPrepareBeforeExecute();
-                    sqlScriptEditorControl.OnExecutionStarted(sqlScriptEditorControl, EventArgs.Empty);
-                    sqlScriptEditorControl.ToggleResultsControl(true);
-                    sqlScriptEditorControl.Results.StartExecution();
-
-                    var tabPage = AddShowPlanTab(sqlScriptEditorControl);
-                    sqlScriptEditorControl.Results.ResultsTabCtrl.SelectedTab = tabPage;
-
-                    foreach (var query in plans)
-                        ShowPlan(sqlScriptEditorControl, tabPage, query, dataSource, false, null);
-
-                    var resultFlag = 1; // Success
-
-                    sqlScriptEditorControl.Results.OnSqlExecutionCompletedInt(resultFlag);
                 }
             }
             catch (Exception ex)

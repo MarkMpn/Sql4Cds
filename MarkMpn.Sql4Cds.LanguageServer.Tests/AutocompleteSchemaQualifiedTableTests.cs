@@ -21,7 +21,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             var cache = new RecordingMetadataCache(entity);
             var dataSources = new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase)
             {
-                ["local"] = new DataSource { Name = "local", Metadata = new MetaMetadataCache(cache) }
+                ["local"] = new DataSource("local", null, new MetaMetadataCache(cache), null, null, new Version("9.2"))
             };
             var autocomplete = new AutocompleteEngine(dataSources, "local", ColumnOrdering.Strict);
             var sql = "SELECT name FROM dbo.account";

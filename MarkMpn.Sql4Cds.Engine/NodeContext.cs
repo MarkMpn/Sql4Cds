@@ -184,7 +184,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// Creates a new <see cref="NodeExecutionContext"/>
         /// </summary>
-        /// <param name="dataSources">The data sources that are available to the query</param>
+        /// <param name="session">The details of the session state that the query is being executed in</param>
         /// <param name="options">The options that the query is being executed with</param>
         /// <param name="parameterTypes">The names and types of the parameters that are available to the query</param>
         /// <param name="parameterValues">The current value of each parameter</param>

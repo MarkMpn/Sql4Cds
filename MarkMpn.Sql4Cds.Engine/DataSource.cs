@@ -33,7 +33,62 @@ namespace MarkMpn.Sql4Cds.Engine
             MessageCache = new MessageCache(org, Metadata);
         }
 
+        /// <summary>
+        /// Initializes a new <see cref="DataSource"/> for the connected organization using the specified
+        /// service and caches.
+        /// </summary>
+        /// <param name="org">Organization service used to access Dataverse.</param>
+        /// <param name="metadata">Cache for attribute metadata.</param>
+        /// <param name="tableSize">Cache for table size information.</param>
+        /// <param name="messages">Cache for Dataverse message metadata.</param>
         public DataSource(IOrganizationService org, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages)
+            : this(null, org, metadata, tableSize, messages, null)
+        {
+        }
+
+        /// <summary>
+        /// Creates a new <see cref="DataSource"/> for the connected organization using the specified service, caches, name and version.
+        /// </summary>
+        public DataSource(string name, IOrganizationService org, IAttributeMetadataCache metadata, ITableSizeCache tableSize, IMessageCache messages, Version version)
+        {
+            if (name == null)
+                name = GetName(org);
+
+            if (version == null)
+                version = org.GetConnectedOrgVersion();
+
+            Name = name;
+            Connection = org;
+            Metadata = metadata;
+            Name = name;
+            TableSizeCache = tableSize;
+            MessageCache = messages;
+            Version = version;
+
+            var joinOperators = new List<JoinOperator>
+            {
+                JoinOperator.Inner,
+                JoinOperator.LeftOuter
+            };
+
+            if (Version >= new Version("9.1.0.17461"))
+            {
+                // First documented in SDK Version 9.0.2.25: Updated for 9.1.0.17461 CDS release
+                joinOperators.Add(JoinOperator.In);
+                joinOperators.Add(JoinOperator.Exists);
+                joinOperators.Add(JoinOperator.Any);
+                joinOperators.Add(JoinOperator.NotAny);
+                joinOperators.Add(JoinOperator.All);
+                joinOperators.Add(JoinOperator.NotAll);
+            }
+
+            JoinOperatorsAvailable = joinOperators;
+            ColumnComparisonAvailable = Version >= new Version("9.1.0.19251");
+            CrossTableColumnComparisonAvailable = Version >= new Version("9.2");
+            OrderByEntityNameAvailable = Version >= new Version("9.1.0.25249");
+        }
+
+        private static string GetName(IOrganizationService org)
         {
             string name = null;
 
@@ -60,47 +115,13 @@ namespace MarkMpn.Sql4Cds.Engine
                 name = orgDetails.GetAttributeValue<string>("name");
             }
 
-            Version = org.GetConnectedOrgVersion();
-            Connection = org;
-            Metadata = metadata;
-            Name = name;
-            TableSizeCache = tableSize;
-            MessageCache = messages;
-
-            var joinOperators = new List<JoinOperator>
-            {
-                JoinOperator.Inner,
-                JoinOperator.LeftOuter
-            };
-
-            if (Version >= new Version("9.1.0.17461"))
-            {
-                // First documented in SDK Version 9.0.2.25: Updated for 9.1.0.17461 CDS release
-                joinOperators.Add(JoinOperator.In);
-                joinOperators.Add(JoinOperator.Exists);
-                joinOperators.Add(JoinOperator.Any);
-                joinOperators.Add(JoinOperator.NotAny);
-                joinOperators.Add(JoinOperator.All);
-                joinOperators.Add(JoinOperator.NotAll);
-            }
-
-            JoinOperatorsAvailable = joinOperators;
-            ColumnComparisonAvailable = Version >= new Version("9.1.0.19251");
-            CrossTableColumnComparisonAvailable = Version >= new Version("9.2");
-            OrderByEntityNameAvailable = Version >= new Version("9.1.0.25249");
-        }
-
-        /// <summary>
-        /// Creates a new <see cref="DataSource"/>
-        /// </summary>
-        public DataSource()
-        {
+            return name;
         }
 
         /// <summary>
         /// The identifier for this instance
         /// </summary>
-        public string Name { get; set; }
+        public string Name { get; }
 
         /// <summary>
         /// The server version of the instance
@@ -110,22 +131,22 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// The connection to the instance to use to retrieve or modify data
         /// </summary>
-        public IOrganizationService Connection { get; set; }
+        public IOrganizationService Connection { get; }
 
         /// <summary>
         /// A cache of the metadata of the instance
         /// </summary>
-        public IAttributeMetadataCache Metadata { get; set; }
+        public IAttributeMetadataCache Metadata { get; }
 
         /// <summary>
         /// A cache of the number of records in each table in the instance
         /// </summary>
-        public ITableSizeCache TableSizeCache { get; set; }
+        public ITableSizeCache TableSizeCache { get; }
 
         /// <summary>
         /// A cache of the messages that the instance supports
         /// </summary>
-        public IMessageCache MessageCache { get; set; }
+        public IMessageCache MessageCache { get; }
 
         /// <summary>
         /// The session token to use for Elastic table consistency
@@ -137,7 +158,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// This is used as a fallback when the CurrentAccessToken property is not available
         /// (e.g., when using ExternalTokenManagement authentication type).
         /// </summary>
-        public Func<string> AccessTokenProvider { get; set; }
+        public Func<string> AccessTokenProvider { get; }
 
         /// <summary>
         /// Indicates if the server supports column comparison conditions in FetchXML
