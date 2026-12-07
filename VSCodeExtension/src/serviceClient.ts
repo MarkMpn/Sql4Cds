@@ -13,6 +13,15 @@ import {
 import { PendingRequests } from "./pendingRequests";
 import { assertServicePrerequisites } from "./serviceRuntime";
 
+export function getServiceSettings(): Record<string, unknown> {
+  const settings = vscode.workspace.getConfiguration().get<Record<string, unknown>>("SQL4CDS", {});
+  return {
+    ...settings,
+    enableTelemetry: settings.enableTelemetry !== false && vscode.env.isTelemetryEnabled &&
+      vscode.workspace.getConfiguration("telemetry").get<string>("telemetryLevel", "all") === "all"
+  };
+}
+
 export class Sql4CdsLanguageClient extends LanguageClient {
   constructor(private readonly clientVersion: string, serverOptions: ServerOptions, clientOptions: LanguageClientOptions) {
     super("sql4cds", "SQL 4 CDS Language Service", serverOptions, clientOptions);
@@ -94,13 +103,24 @@ export class Sql4CdsService implements vscode.Disposable {
         }
       }
     };
+    const sendConfiguration = async (): Promise<void> => {
+      await this.languageClient.sendNotification("workspace/didChangeConfiguration", { settings: { SQL4CDS: getServiceSettings() } });
+    };
     const clientOptions: LanguageClientOptions = {
       documentSelector: [{ scheme: "file", language: "sql4cds" }, { scheme: "untitled", language: "sql4cds" }],
-      synchronize: { configurationSection: "SQL4CDS" },
+      synchronize: { configurationSection: ["SQL4CDS", "telemetry"] },
+      middleware: { workspace: { didChangeConfiguration: sendConfiguration } },
       outputChannel: this.output
     };
     const client = new Sql4CdsLanguageClient(this.context.extension.packageJSON.version, serverOptions, clientOptions);
     this.client = client;
+    this.context.subscriptions.push(vscode.env.onDidChangeTelemetryEnabled(() => {
+      if (client.state !== State.Running) { return; }
+      void sendConfiguration().catch(error => {
+        this.output.appendLine(`Could not update telemetry settings: ${error instanceof Error ? error.message : String(error)}`);
+        void vscode.window.showErrorMessage("SQL 4 CDS could not update telemetry settings. Stop the language service or reload VS Code before continuing.");
+      });
+    }));
     this.registerNotifications(client);
     this.registerLifecycle(client);
     this.output.appendLine(`Starting SQL 4 CDS language service with .NET ${path.basename(dll)}.`);

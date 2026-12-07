@@ -11,7 +11,6 @@ using System.Threading;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using MarkMpn.Sql4Cds.Engine.Visitors;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
-using Microsoft.ApplicationInsights.DataContracts;
 
 #if NETCOREAPP
 using Microsoft.PowerPlatform.Dataverse.Client;
@@ -112,15 +111,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
         internal void OnStatementCompleted(IRootExecutionPlanNode node, int recordsAffected, string message)
         {
-            var evt = new EventTelemetry("Execute")
-            {
-                Properties =
-                {
-                    ["QueryType"] = node.GetType().Name,
-                    ["Source"] = _connection.ApplicationName,
-                }
-            };
-            _connection.TelemetryClient.TrackEvent(evt);
+            _connection.OnTelemetry("Execute", node.GetType().Name);
 
             var handler = StatementCompleted;
 
@@ -251,17 +242,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 else
                 {
                     foreach (var query in plan)
-                    {
-                        var evt = new EventTelemetry("Convert")
-                        {
-                            Properties =
-                            {
-                                ["QueryType"] = query.GetType().Name,
-                                ["Source"] = _connection.ApplicationName,
-                            }
-                        };
-                        _connection.TelemetryClient.TrackEvent(evt);
-                    }
+                        _connection.OnTelemetry("Convert", query.GetType().Name);
                 }
 
                 return plan;
@@ -372,31 +353,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
         internal void TrackException(Exception ex)
         {
-            ExceptionTelemetry exTelem;
-
-            if (_connection.IncludeDetailedErrorTelemetry)
-            {
-                exTelem = new ExceptionTelemetry(ex)
-                {
-                    Properties =
-                    {
-                        ["Sql"] = CommandText,
-                    }
-                };
-            }
-            else
-            {
-                exTelem = new ExceptionTelemetry();
-                exTelem.Message = "_";
-                exTelem.ExceptionDetailsInfoList[0].TypeName = ex.GetType().FullName;
-            }
-
-            exTelem.Properties["Source"] = _connection.ApplicationName;
-
-            if (ex is ISql4CdsErrorException sqlEx && sqlEx.Errors.Count > 0)
-                exTelem.Properties["ErrorNumber"] = sqlEx.Errors[0].Number.ToString();
-
-            _connection.TelemetryClient.TrackException(exTelem);
+            _connection.OnTelemetry(ex, CommandText);
         }
     }
 }

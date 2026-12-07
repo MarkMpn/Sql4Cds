@@ -24,6 +24,7 @@ using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using MarkMpn.Sql4Cds.Export;
 using MarkMpn.Sql4Cds.Export.Contracts;
 using MarkMpn.Sql4Cds.Export.DataStorage;
+using MarkMpn.Sql4Cds.Telemetry;
 using McTools.Xrm.Connection;
 using Microsoft.ApplicationInsights;
 using Microsoft.Web.WebView2.WinForms;
@@ -315,6 +316,7 @@ namespace MarkMpn.Sql4Cds.XTB
 
             _connection = new Sql4CdsConnection(DataSources);
             _connection.ApplicationName = "XrmToolBox";
+            ApplicationInsightsTelemetry.Attach(_connection);
             _connection.InfoMessage += (s, msg) =>
             {
                 var message = msg.Message.Message;

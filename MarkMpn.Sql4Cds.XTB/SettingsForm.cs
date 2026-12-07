@@ -60,6 +60,7 @@ namespace MarkMpn.Sql4Cds.XTB
             allowCopilotSelectQueriesCheckBox.Checked = settings.AllowCopilotSelectQueries;
             aiAutocompleteCheckBox.Checked = settings.UseAIAutocomplete;
             resultsGridFontSizeNumericUpDown.Value = (decimal)(settings.ResultGridFontSize ?? SystemFonts.DefaultFont.Size);
+            enableTelemetryCheckBox.Checked = settings.EnableTelemetry;
             includedDetailedErrorTelemetryCheckBox.Checked = settings.IncludeDetailedErrorTelemetry;
 
             SetSqlStyle(simpleSqlScintilla);
@@ -151,6 +152,7 @@ namespace MarkMpn.Sql4Cds.XTB
                 _settings.AllowCopilotSelectQueries = allowCopilotSelectQueriesCheckBox.Checked;
                 _settings.UseAIAutocomplete = aiAutocompleteCheckBox.Checked;
                 _settings.ResultGridFontSize = resultsGridFontSizeNumericUpDown.Value == (decimal)SystemFonts.DefaultFont.Size ? null : (float)resultsGridFontSizeNumericUpDown.Value;
+                _settings.EnableTelemetry = enableTelemetryCheckBox.Checked;
                 _settings.IncludeDetailedErrorTelemetry = includedDetailedErrorTelemetryCheckBox.Checked;
             }
         }

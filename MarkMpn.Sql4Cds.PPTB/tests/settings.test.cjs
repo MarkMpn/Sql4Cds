@@ -38,6 +38,42 @@ function fixture(stored) {
     return { settings: module.exports, elements, saved };
 }
 
+test("basic telemetry defaults on and preserves an explicit opt-out in PPTB and VS Code", async () => {
+    for (const stored of [undefined, {}, { enableTelemetry: "false" }]) {
+        const { settings } = fixture(stored);
+        assert.equal((await settings.loadSettings()).enableTelemetry, true);
+    }
+    for (const enabled of [false, true]) {
+        const { settings } = fixture({ enableTelemetry: enabled });
+        assert.equal((await settings.loadSettings()).enableTelemetry, enabled);
+    }
+    const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "..", "VSCodeExtension", "package.json"), "utf8"));
+    const setting = manifest.contributes.configuration.properties["SQL4CDS.enableTelemetry"];
+    assert.equal(setting.type, "boolean");
+    assert.equal(setting.default, true);
+    assert.equal(setting.scope, "application");
+});
+
+test("usage telemetry opt-out can be saved and reset in the settings dialog", async () => {
+    const { settings, elements, saved } = fixture();
+    const result = settings.showSettingsDialog({ ...settings.defaultSettings });
+    const label = elements.find(element => element.className === "setting-label" && element.textContent === "Enable usage telemetry");
+    assert.ok(label);
+    const row = elements.find(element => element.children.includes(label));
+    const checkbox = row.children.find(element => element.tag === "input");
+    assert.equal(checkbox.checked, true);
+    checkbox.checked = false;
+    elements.find(element => element.textContent === "Reset to defaults").events.click();
+    assert.equal(checkbox.checked, true);
+    checkbox.checked = false;
+    const dialog = elements.find(element => element.tag === "dialog");
+    dialog.returnValue = "ok";
+    dialog.events.close();
+    const updated = await result;
+    await settings.saveSettings(updated);
+    assert.equal(saved[0].value.enableTelemetry, false);
+});
+
 test("detailed error telemetry is opt-in in PPTB and VS Code", async () => {
     for (const stored of [undefined, {}, { includeDetailedErrorTelemetry: "true" }]) {
         const { settings } = fixture(stored);

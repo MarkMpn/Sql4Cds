@@ -87,6 +87,8 @@ namespace MarkMpn.Sql4Cds.XTB
 
         public ResultType ResultsOutputType { get; set; } = ResultType.Grid;
 
+        public bool EnableTelemetry { get; set; } = true;
+
         public bool IncludeDetailedErrorTelemetry { get; set; }
     }
 

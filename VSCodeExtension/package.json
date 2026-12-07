@@ -698,6 +698,12 @@
           "description": "Optional development override containing the language-service DLL. Reload VS Code after changing this setting.",
           "scope": "machine"
         },
+        "SQL4CDS.enableTelemetry": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Send basic usage and error telemetry to the SQL 4 CDS maintainer through Microsoft Application Insights. Excludes SQL text, result data and connection details. Also respects VS Code's telemetry setting. Disable to stop all SQL 4 CDS telemetry."
+        },
         "SQL4CDS.includeDetailedErrorTelemetry": {
           "type": "boolean",
           "default": false,

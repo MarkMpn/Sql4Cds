@@ -185,11 +185,15 @@ For example, an assistant can invoke the tool with:
 
 The declared two-way timeout is five minutes; callers can request a longer timeout when user confirmation or a large query needs more time. An MCP timeout is not proof that a Dataverse operation was cancelled: use the tool's Cancel button and inspect the outcome before retrying a modification. Bulk delete jobs continue asynchronously once submitted.
 
-## Error telemetry
+## Telemetry
 
-The **Include detailed error telemetry** option in SQL 4 CDS Settings sends SQL query text and full exception details, including stack traces,
-to Microsoft Application Insights when an error occurs. These details may contain sensitive data. The option is off by default; changes apply
-to existing connections without restarting the tool. When disabled, error telemetry excludes SQL text and full exception details.
+Basic usage telemetry is enabled by default and sent by the language server to the SQL 4 CDS maintainer through Microsoft Application Insights.
+It includes the library version, client name, the type of statement being executed (e.g. SELECT, INSERT, UPDATE or DELETE) and, for errors, the exception type and SQL error number.
+It excludes SQL text, result data and connection details. Clear **Enable usage telemetry** in SQL 4 CDS Settings to stop all reporting;
+changes apply to existing connections without restarting the tool.
+
+The separate **Include detailed error telemetry** option adds SQL query text and full exception details, including stack traces, when an error occurs.
+These details may contain sensitive data. This option is off by default and has no effect when usage telemetry is disabled.
 
 ## Limitations
 

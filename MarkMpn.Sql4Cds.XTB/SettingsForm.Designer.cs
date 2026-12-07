@@ -64,6 +64,7 @@
             this.showTooltipsCheckbox = new System.Windows.Forms.CheckBox();
             this.tabControl1 = new System.Windows.Forms.TabControl();
             this.tabPage1 = new System.Windows.Forms.TabPage();
+            this.enableTelemetryCheckBox = new System.Windows.Forms.CheckBox();
             this.includedDetailedErrorTelemetryCheckBox = new System.Windows.Forms.CheckBox();
             this.schemaColumnOrderingCheckbox = new System.Windows.Forms.CheckBox();
             this.showFetchXMLInEstimatedExecutionPlansCheckBox = new System.Windows.Forms.CheckBox();
@@ -515,6 +516,7 @@
             // 
             // tabPage1
             // 
+            this.tabPage1.Controls.Add(this.enableTelemetryCheckBox);
             this.tabPage1.Controls.Add(this.includedDetailedErrorTelemetryCheckBox);
             this.tabPage1.Controls.Add(this.schemaColumnOrderingCheckbox);
             this.tabPage1.Controls.Add(this.showFetchXMLInEstimatedExecutionPlansCheckBox);
@@ -543,13 +545,23 @@
             this.tabPage1.Text = "Query Execution";
             this.tabPage1.UseVisualStyleBackColor = true;
             // 
+            // enableTelemetryCheckBox
+            //
+            this.enableTelemetryCheckBox.AutoSize = true;
+            this.enableTelemetryCheckBox.Location = new System.Drawing.Point(6, 216);
+            this.enableTelemetryCheckBox.Name = "enableTelemetryCheckBox";
+            this.enableTelemetryCheckBox.Size = new System.Drawing.Size(211, 17);
+            this.enableTelemetryCheckBox.TabIndex = 32;
+            this.enableTelemetryCheckBox.Text = "Send basic usage and error telemetry";
+            this.enableTelemetryCheckBox.UseVisualStyleBackColor = true;
+            //
             // includedDetailedErrorTelemetryCheckBox
             // 
             this.includedDetailedErrorTelemetryCheckBox.AutoSize = true;
-            this.includedDetailedErrorTelemetryCheckBox.Location = new System.Drawing.Point(6, 216);
+            this.includedDetailedErrorTelemetryCheckBox.Location = new System.Drawing.Point(6, 239);
             this.includedDetailedErrorTelemetryCheckBox.Name = "includedDetailedErrorTelemetryCheckBox";
             this.includedDetailedErrorTelemetryCheckBox.Size = new System.Drawing.Size(340, 17);
-            this.includedDetailedErrorTelemetryCheckBox.TabIndex = 32;
+            this.includedDetailedErrorTelemetryCheckBox.TabIndex = 33;
             this.includedDetailedErrorTelemetryCheckBox.Text = "Include full SQL query and error messages in error telemetry reports";
             this.includedDetailedErrorTelemetryCheckBox.UseVisualStyleBackColor = true;
             // 
@@ -1288,6 +1300,7 @@
         private System.Windows.Forms.CheckBox aiAutocompleteCheckBox;
         private System.Windows.Forms.PictureBox pictureBox5;
         private System.Windows.Forms.LinkLabel sponsorshipLinkLabel;
+        private System.Windows.Forms.CheckBox enableTelemetryCheckBox;
         private System.Windows.Forms.CheckBox includedDetailedErrorTelemetryCheckBox;
     }
 }

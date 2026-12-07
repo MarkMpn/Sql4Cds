@@ -18,6 +18,7 @@ export interface Sql4CdsSettings {
     useSchemaColumnOrdering: boolean;
     rememberSession: boolean;
     rememberSessionConnections: boolean;
+    enableTelemetry: boolean;
     includeDetailedErrorTelemetry: boolean;
     showMessageLineNumbers: boolean;
     objectExplorerPinned: boolean;
@@ -46,6 +47,7 @@ export const defaultSettings: Sql4CdsSettings = {
     useSchemaColumnOrdering: false,
     rememberSession: true,
     rememberSessionConnections: true,
+    enableTelemetry: true,
     includeDetailedErrorTelemetry: false,
     showMessageLineNumbers: false,
     objectExplorerPinned: true,
@@ -80,7 +82,8 @@ const settingDescriptors: SettingDescriptor[] = [
     { key: "showMessageLineNumbers", label: "Show line numbers in Messages tab", description: "Shows sequential line numbers next to each message in the Messages tab" },
     { key: "rememberSession", label: "Remember session", description: "Saves your open query tabs, including any unsaved changes, and reopens them the next time the tool starts" },
     { key: "rememberSessionConnections", label: "Remember session connections", description: "Reconnects each reopened query tab to the connection it was using in the previous session" },
-    { key: "includeDetailedErrorTelemetry", label: "Include detailed error telemetry", description: "Sends SQL query text and full exception details, including stack traces, to Microsoft Application Insights. These details may contain sensitive data. Applies to existing connections without restarting." },
+    { key: "enableTelemetry", label: "Enable usage telemetry", description: "Sends basic usage and error telemetry to the SQL 4 CDS maintainer through Microsoft Application Insights. Excludes SQL text, result data and connection details. Disable to stop all SQL 4 CDS telemetry without restarting." },
+    { key: "includeDetailedErrorTelemetry", label: "Include detailed error telemetry", description: "When usage telemetry is enabled, sends SQL query text and full exception details, including stack traces, to Microsoft Application Insights. These details may contain sensitive data. Applies to existing connections without restarting." },
     { key: "useTdsEndpoint", label: "Use TDS Endpoint", description: "Not available in Power Platform ToolBox", unsupported: true },
     { key: "useBulkDelete", label: "Use bulk delete", description: "Submit eligible DELETE queries as asynchronous Dataverse bulk delete jobs" },
     { key: "maxDegreeOfParallelism", label: "Max degree of parallelism", description: "Maximum concurrent operations (0 = Dataverse recommendation, or 1 until a recommendation is received)", min: 0 },
@@ -103,6 +106,7 @@ export async function saveSettings(settings: Sql4CdsSettings): Promise<void> {
 
 /** Forces settings that can't be supported when running through PPTB back to their defaults */
 function sanitize(settings: Sql4CdsSettings): Sql4CdsSettings {
+    if (typeof settings.enableTelemetry !== "boolean") settings.enableTelemetry = defaultSettings.enableTelemetry;
     if (typeof settings.includeDetailedErrorTelemetry !== "boolean") settings.includeDetailedErrorTelemetry = defaultSettings.includeDetailedErrorTelemetry;
     if (typeof settings.rememberSession !== "boolean") settings.rememberSession = defaultSettings.rememberSession;
     if (typeof settings.rememberSessionConnections !== "boolean") settings.rememberSessionConnections = defaultSettings.rememberSessionConnections;

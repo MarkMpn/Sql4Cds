@@ -87,9 +87,15 @@ namespace MarkMpn.Sql4Cds.SSMS
         }
 
         [Category("Telemetry")]
+        [DisplayName("Enable Telemetry")]
+        [Description("Sends basic usage and error telemetry to help improve SQL 4 CDS")]
+        [DefaultValue(true)]
+        public bool EnableTelemetry { get; set; } = true;
+
+        [Category("Telemetry")]
         [DisplayName("Include Detailed Error Telemetry")]
         [Description("Includes full SQL query and error messages in telemetry reports when an error occurs")]
-        [DefaultValue(true)]
+        [DefaultValue(false)]
         public bool IncludeDetailedErrorTelemetry { get; set; }
     }
 }
