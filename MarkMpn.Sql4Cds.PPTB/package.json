@@ -19,7 +19,7 @@
         "readmeUrl": "https://raw.githubusercontent.com/MarkMpn/Sql4Cds/master/MarkMpn.Sql4Cds.PPTB/README.md"
     },
     "features": {
-        "minAPI": "1.2.7-dev.20261012",
+        "minAPI": "1.2.8",
         "connections": {
             "min": 1,
             "max": 10
@@ -57,7 +57,7 @@
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "jsdom": "^26.0.0",
-        "@pptb/types": "1.2.8-beta.1",
+        "@pptb/types": "1.2.8",
         "monaco-editor": "^0.52.2",
         "typescript": "^5.0.0",
         "vite": "^6.4.5"
