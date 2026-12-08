@@ -166,7 +166,7 @@ export function showSettingsDialog(current: Sql4CdsSettings): Promise<Sql4CdsSet
             tab.setAttribute("aria-controls", `settings-panel-${index}`);
             tab.addEventListener("click", () => selectTab(index));
             tab.addEventListener("keydown", (event) => {
-                let next = index;
+                let next: number;
                 if (event.key === "ArrowRight") next = (index + 1) % groups.length;
                 else if (event.key === "ArrowLeft") next = (index + groups.length - 1) % groups.length;
                 else if (event.key === "Home") next = 0;
