@@ -269,11 +269,12 @@ function setup(pinned = true) {
         } },
         "../executionPlan/nodeImages": { getNodeImageUrl: () => "" },
         "./resultsGrid": { ResultsGrid: class {
-            constructor(_columns, _fetch, _copy, _open, status, onExport, recordActions) {
+            constructor(_columns, _fetch, _copy, _open, status, onExport, recordActions, autoSizeColumns) {
                 this.element = new Element();
                 this.status = status;
                 this.onExport = onExport;
                 this.recordActions = recordActions;
+                this.autoSizeColumns = autoSizeColumns;
                 grids.push(this);
             }
             setExportEnabled(enabled) { this.exportEnabled = enabled; }
@@ -288,6 +289,16 @@ function setup(pinned = true) {
     }
     return { app, client, clientEvents, registry, createTab, elements, timers, grids, planViews, executions, document, savedSettings, settingsApi, window, modelLanguages, listeners, logs, editorActions, setNow: (value) => { now = value; } };
 }
+
+test("new results use the current auto-size preference", () => {
+    const { app, createTab, grids } = setup();
+    const { events } = createTab();
+    runInAction(() => { app.settings = { ...app.settings, autoSizeColumns: false }; });
+    events.resultSetAvailable({ resultSetSummary: summary(0, 0, 1) });
+    runInAction(() => { app.settings = { ...app.settings, autoSizeColumns: true }; });
+    events.resultSetAvailable({ resultSetSummary: summary(0, 1, 1) });
+    assert.deepEqual(grids.map(grid => grid.autoSizeColumns), [false, true]);
+});
 
 test("the Monaco close-query action returns its promise including rejections to the editor", async () => {
     const { app, editorActions, createTab } = setup();

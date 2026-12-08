@@ -15,6 +15,7 @@ export interface Sql4CdsSettings {
     selectLimit: number;
     maxRetrievesPerQuery: number;
     localFormatDates: boolean;
+    autoSizeColumns: boolean;
     useSchemaColumnOrdering: boolean;
     rememberSession: boolean;
     rememberSessionConnections: boolean;
@@ -44,6 +45,7 @@ export const defaultSettings: Sql4CdsSettings = {
     selectLimit: 0,
     maxRetrievesPerQuery: 100,
     localFormatDates: false,
+    autoSizeColumns: true,
     useSchemaColumnOrdering: false,
     rememberSession: true,
     rememberSessionConnections: true,
@@ -58,6 +60,7 @@ export const defaultSettings: Sql4CdsSettings = {
 
 interface SettingDescriptor {
     key: keyof Sql4CdsSettings;
+    group: "Query Execution" | "Safety Limits" | "Editor" | "Results";
     label: string;
     description: string;
     min?: number;
@@ -66,27 +69,28 @@ interface SettingDescriptor {
 }
 
 const settingDescriptors: SettingDescriptor[] = [
-    { key: "blockDeleteWithoutWhere", label: "Block DELETE without WHERE", description: "Prevents DELETE statements from running unless they include a WHERE clause" },
-    { key: "blockUpdateWithoutWhere", label: "Block UPDATE without WHERE", description: "Prevents UPDATE statements from running unless they include a WHERE clause" },
-    { key: "deleteWarnThreshold", label: "DELETE warning threshold", description: "Ask for confirmation before deleting more than this number of records", min: 0 },
-    { key: "updateWarnThreshold", label: "UPDATE warning threshold", description: "Ask for confirmation before updating more than this number of records", min: 0 },
-    { key: "insertWarnThreshold", label: "INSERT warning threshold", description: "Ask for confirmation before inserting more than this number of records", min: 0 },
-    { key: "batchSize", label: "Batch size", description: "Number of records to modify in each request", min: 1 },
-    { key: "selectLimit", label: "SELECT limit", description: "Maximum number of records to retrieve for a SELECT query (0 = unlimited)", min: 0 },
-    { key: "maxRetrievesPerQuery", label: "Max retrieves per query", description: "Maximum number of pages to retrieve for a single query", min: 1 },
-    { key: "bypassCustomPlugins", label: "Bypass custom plugins", description: "Bypasses custom plugin logic when modifying data" },
-    { key: "quotedIdentifiers", label: "Quoted identifiers", description: "Treats double-quoted strings as identifiers rather than string literals" },
-    { key: "useLocalTimeZone", label: "Use local time zone", description: "Shows and accepts date/time values in your local time zone rather than UTC" },
-    { key: "localFormatDates", label: "Locally format dates", description: "Formats date/time values using your local formatting preferences" },
-    { key: "useSchemaColumnOrdering", label: "Schema column ordering", description: "Orders columns by schema position rather than alphabetically" },
-    { key: "showMessageLineNumbers", label: "Show line numbers in Messages tab", description: "Shows sequential line numbers next to each message in the Messages tab" },
-    { key: "rememberSession", label: "Remember session", description: "Saves your open query tabs, including any unsaved changes, and reopens them the next time the tool starts" },
-    { key: "rememberSessionConnections", label: "Remember session connections", description: "Reconnects each reopened query tab to the connection it was using in the previous session" },
-    { key: "enableTelemetry", label: "Enable usage telemetry", description: "Sends basic usage and error telemetry to the SQL 4 CDS maintainer through Microsoft Application Insights. Excludes SQL text, result data and connection details. Disable to stop all SQL 4 CDS telemetry without restarting." },
-    { key: "includeDetailedErrorTelemetry", label: "Include detailed error telemetry", description: "When usage telemetry is enabled, sends SQL query text and full exception details, including stack traces, to Microsoft Application Insights. These details may contain sensitive data. Applies to existing connections without restarting." },
-    { key: "useTdsEndpoint", label: "Use TDS Endpoint", description: "Not available in Power Platform ToolBox", unsupported: true },
-    { key: "useBulkDelete", label: "Use bulk delete", description: "Submit eligible DELETE queries as asynchronous Dataverse bulk delete jobs" },
-    { key: "maxDegreeOfParallelism", label: "Max degree of parallelism", description: "Maximum concurrent operations (0 = Dataverse recommendation, or 1 until a recommendation is received)", min: 0 },
+    { group: "Query Execution", key: "quotedIdentifiers", label: "Quoted Identifiers", description: "Treats double-quoted strings as identifiers rather than string literals" },
+    { group: "Query Execution", key: "batchSize", label: "Insert/Update/Delete records in batches of", description: "Number of records to modify in each request", min: 1 },
+    { group: "Query Execution", key: "maxDegreeOfParallelism", label: "Use up to", description: "Worker threads (0 = Dataverse recommendation, or 1 until a recommendation is received)", min: 0 },
+    { group: "Query Execution", key: "useBulkDelete", label: "Use bulk delete operations", description: "Submit eligible DELETE queries as asynchronous Dataverse bulk delete jobs" },
+    { group: "Query Execution", key: "bypassCustomPlugins", label: "Bypass custom plugins", description: "Bypasses custom plugin logic when modifying data" },
+    { group: "Query Execution", key: "useTdsEndpoint", label: "Use TDS Endpoint where possible (Preview)", description: "Not available in Power Platform ToolBox", unsupported: true },
+    { group: "Query Execution", key: "useLocalTimeZone", label: "Use local time zone", description: "Shows and accepts date/time values in your local time zone rather than UTC" },
+    { group: "Query Execution", key: "useSchemaColumnOrdering", label: "Use schema column ordering", description: "Orders columns by schema position rather than alphabetically" },
+    { group: "Safety Limits", key: "selectLimit", label: "Limit results to", description: "Maximum number of records to retrieve for a SELECT query (0 = unlimited)", min: 0 },
+    { group: "Safety Limits", key: "maxRetrievesPerQuery", label: "Stop query execution after", description: "Maximum number of retrievals per query (0 = unlimited)", min: 0 },
+    { group: "Safety Limits", key: "insertWarnThreshold", label: "Warn when inserting more than", description: "Ask for confirmation before inserting more than this number of records", min: 0 },
+    { group: "Safety Limits", key: "updateWarnThreshold", label: "Warn when updating more than", description: "Ask for confirmation before updating more than this number of records", min: 0 },
+    { group: "Safety Limits", key: "blockUpdateWithoutWhere", label: "Prevent UPDATE without WHERE", description: "Prevents UPDATE statements from running unless they include a WHERE clause" },
+    { group: "Safety Limits", key: "deleteWarnThreshold", label: "Warn when deleting more than", description: "Ask for confirmation before deleting more than this number of records", min: 0 },
+    { group: "Safety Limits", key: "blockDeleteWithoutWhere", label: "Prevent DELETE without WHERE", description: "Prevents DELETE statements from running unless they include a WHERE clause" },
+    { group: "Editor", key: "rememberSession", label: "Remember session details", description: "Saves your open query tabs, including any unsaved changes, and reopens them the next time the tool starts" },
+    { group: "Editor", key: "rememberSessionConnections", label: "Reopen sessions with the original connection", description: "Reconnects each reopened query tab to the connection it was using in the previous session" },
+    { group: "Editor", key: "enableTelemetry", label: "Send basic usage and error telemetry", description: "Sends basic usage and error telemetry to the SQL 4 CDS maintainer through Microsoft Application Insights. Excludes SQL text, result data and connection details. Disable to stop all SQL 4 CDS telemetry without restarting." },
+    { group: "Editor", key: "includeDetailedErrorTelemetry", label: "Include full SQL query and error messages in error telemetry reports", description: "When usage telemetry is enabled, sends SQL query text and full exception details, including stack traces, to Microsoft Application Insights. These details may contain sensitive data. Applies to existing connections without restarting." },
+    { group: "Results", key: "autoSizeColumns", label: "Auto-size columns to fit data", description: "Automatically sizes columns in new result grids to fit their data" },
+    { group: "Results", key: "localFormatDates", label: "Show date/time values in local format", description: "Formats date/time values using your local formatting preferences" },
+    { group: "Results", key: "showMessageLineNumbers", label: "Show line numbers in Messages tab", description: "Shows sequential line numbers next to each message in the Messages tab" },
 ];
 
 const SETTINGS_KEY = "settings";
@@ -115,6 +119,7 @@ function sanitize(settings: Sql4CdsSettings): Sql4CdsSettings {
     if (typeof settings.includeActualPlan !== "boolean") settings.includeActualPlan = defaultSettings.includeActualPlan;
     if (typeof settings.resultsToText !== "boolean") settings.resultsToText = defaultSettings.resultsToText;
     if (typeof settings.showMessageLineNumbers !== "boolean") settings.showMessageLineNumbers = defaultSettings.showMessageLineNumbers;
+    if (typeof settings.autoSizeColumns !== "boolean") settings.autoSizeColumns = defaultSettings.autoSizeColumns;
     for (const descriptor of settingDescriptors) {
         if (descriptor.unsupported) {
             (settings as unknown as Record<string, unknown>)[descriptor.key] = defaultSettings[descriptor.key];
@@ -136,10 +141,52 @@ export function showSettingsDialog(current: Sql4CdsSettings): Promise<Sql4CdsSet
         title.textContent = "SQL 4 CDS Settings";
         form.appendChild(title);
 
-        const list = document.createElement("div");
-        list.className = "settings-list";
-        form.appendChild(list);
+        const groups = ["Query Execution", "Safety Limits", "Editor", "Results"] as const;
+        const tabs = document.createElement("div");
+        tabs.className = "settings-tabs";
+        tabs.setAttribute("role", "tablist");
+        tabs.setAttribute("aria-label", "Settings categories");
+        form.appendChild(tabs);
+        const panels = new Map<string, HTMLDivElement>();
+        const tabButtons: HTMLButtonElement[] = [];
+        const selectTab = (selected: number, focus = false) => {
+            tabButtons.forEach((button, index) => {
+                button.setAttribute("aria-selected", String(index === selected));
+                button.tabIndex = index === selected ? 0 : -1;
+                panels.get(groups[index])!.hidden = index !== selected;
+            });
+            if (focus) tabButtons[selected].focus();
+        };
+        groups.forEach((group, index) => {
+            const tab = document.createElement("button");
+            tab.type = "button";
+            tab.id = `settings-tab-${index}`;
+            tab.textContent = group;
+            tab.setAttribute("role", "tab");
+            tab.setAttribute("aria-controls", `settings-panel-${index}`);
+            tab.addEventListener("click", () => selectTab(index));
+            tab.addEventListener("keydown", (event) => {
+                let next = index;
+                if (event.key === "ArrowRight") next = (index + 1) % groups.length;
+                else if (event.key === "ArrowLeft") next = (index + groups.length - 1) % groups.length;
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = groups.length - 1;
+                else return;
+                event.preventDefault();
+                selectTab(next, true);
+            });
+            tabs.appendChild(tab);
+            tabButtons.push(tab);
 
+            const panel = document.createElement("div");
+            panel.className = "settings-list";
+            panel.id = `settings-panel-${index}`;
+            panel.setAttribute("role", "tabpanel");
+            panel.setAttribute("aria-labelledby", tab.id);
+            panels.set(group, panel);
+            form.appendChild(panel);
+        });
+        selectTab(0);
         const inputs = new Map<keyof Sql4CdsSettings, HTMLInputElement>();
 
         for (const descriptor of settingDescriptors) {
@@ -173,7 +220,7 @@ export function showSettingsDialog(current: Sql4CdsSettings): Promise<Sql4CdsSet
             } else {
                 row.append(text, input);
             }
-            list.appendChild(row);
+            panels.get(descriptor.group)!.appendChild(row);
         }
 
         const buttons = document.createElement("div");

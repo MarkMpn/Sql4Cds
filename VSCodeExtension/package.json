@@ -594,34 +594,34 @@
         "SQL4CDS.useTdsEndpoint": {
           "type": "boolean",
           "default": false,
-          "description": "Use the Dataverse TDS endpoint where possible."
+          "description": "Use TDS Endpoint where possible (Preview)."
         },
         "SQL4CDS.blockDeleteWithoutWhere": {
           "type": "boolean",
           "default": true,
-          "description": "Block DELETE statements without a WHERE clause."
+          "description": "Prevent DELETE without WHERE."
         },
         "SQL4CDS.blockUpdateWithoutWhere": {
           "type": "boolean",
           "default": true,
-          "description": "Block UPDATE statements without a WHERE clause."
+          "description": "Prevent UPDATE without WHERE."
         },
         "SQL4CDS.useBulkDelete": {
           "type": "boolean",
           "default": false,
-          "description": "Use Dataverse bulk deletion jobs where possible."
+          "description": "Use bulk delete operations for eligible DELETE queries."
         },
         "SQL4CDS.batchSize": {
           "type": "integer",
           "default": 100,
           "minimum": 1,
-          "description": "Maximum number of records in a data-modification batch."
+          "description": "Insert/Update/Delete records in batches of this size."
         },
         "SQL4CDS.maxDegreeOfParallelism": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "description": "Maximum parallel requests to Dataverse (0 lets the engine choose)."
+          "description": "Use up to this many worker threads (0 lets the engine choose)."
         },
         "SQL4CDS.useLocalTimeZone": {
           "type": "boolean",
@@ -631,47 +631,47 @@
         "SQL4CDS.bypassCustomPlugins": {
           "type": "boolean",
           "default": false,
-          "description": "Bypass custom Dataverse plugins when your account has permission."
+          "description": "Bypass custom plugins when your account has permission."
         },
         "SQL4CDS.quotedIdentifiers": {
           "type": "boolean",
           "default": false,
-          "description": "Treat double-quoted values as SQL identifiers."
+          "description": "Quoted Identifiers: treat double-quoted values as SQL identifiers."
         },
         "SQL4CDS.insertWarnThreshold": {
           "type": "integer",
           "default": 1,
           "minimum": 0,
-          "description": "Ask before inserting more than this many records (0 prompts for every insert)."
+          "description": "Warn when inserting more than this many records (0 prompts for every insert)."
         },
         "SQL4CDS.updateWarnThreshold": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "description": "Ask before updating more than this many records (0 prompts for every update)."
+          "description": "Warn when updating more than this many records (0 prompts for every update)."
         },
         "SQL4CDS.deleteWarnThreshold": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "description": "Ask before deleting more than this many records (0 prompts for every delete)."
+          "description": "Warn when deleting more than this many records (0 prompts for every delete)."
         },
         "SQL4CDS.selectLimit": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "description": "Maximum SELECT rows (0 means no additional limit)."
+          "description": "Limit results to this many records (0 means no additional limit)."
         },
         "SQL4CDS.maxRetrievesPerQuery": {
           "type": "integer",
           "default": 100,
           "minimum": 0,
-          "description": "Maximum Dataverse retrieve requests per query (0 means no limit)."
+          "description": "Stop query execution after this many Dataverse retrievals (0 means no limit)."
         },
         "SQL4CDS.localFormatDates": {
           "type": "boolean",
           "default": false,
-          "description": "Format result dates using the local display format."
+          "description": "Show date/time values in local format."
         },
         "SQL4CDS.maxResultRows": {
           "type": "integer",
@@ -682,12 +682,12 @@
         "SQL4CDS.autoSizeColumns": {
           "type": "boolean",
           "default": true,
-          "description": "Automatically size result columns from their visible content. When disabled, result columns start at a fixed width with ellipsis for overflow. Columns can still be resized manually in either mode."
+          "description": "Auto-size columns to fit data. When disabled, result columns start at a fixed width with ellipsis for overflow. Columns can still be resized manually in either mode."
         },
         "SQL4CDS.showMessageLineNumbers": {
           "type": "boolean",
           "default": false,
-          "description": "Show sequential line numbers next to each message in the Messages pane."
+          "description": "Show line numbers in Messages tab."
         },
         "SQL4CDS.servicePath": {
           "type": [
@@ -708,12 +708,12 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "description": "Include SQL query text and full exception details, including stack traces, in error telemetry sent to Microsoft Application Insights. These details may contain sensitive data. Applies to existing connections without restarting."
+          "description": "Include full SQL query and error messages in error telemetry reports, including SQL query text and full exception details with stack traces, sent to Microsoft Application Insights. These details may contain sensitive data. Applies to existing connections without restarting."
         },
         "SQL4CDS.useSchemaColumnOrdering": {
           "type": "boolean",
           "default": false,
-          "description": "Order columns in result sets according to the schema rather than alphabetically."
+          "description": "Use schema column ordering rather than ordering columns alphabetically."
         }
       }
     }
