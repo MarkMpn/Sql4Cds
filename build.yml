@@ -165,7 +165,7 @@ steps:
     artifact: 'PPTBPackages'
     publishLocation: 'pipeline'
 
-- task: GitTag@5
+- task: GitTag@7.0.0
   displayName: Label Source
   condition: and(succeeded(), eq(variables.isMain, 'true'))
   inputs:
