@@ -23,6 +23,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Ado\Sql4CdsException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Ado\Sql4CdsParameter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Ado\Sql4CdsParameterCollection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Ado\Sql4CdsTelemetryEventArgs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Ado\SqlDataReaderWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Ado\StatementCompletedEventArgs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AttributeMetadataCache.cs" />

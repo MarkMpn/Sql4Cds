@@ -7,9 +7,6 @@ using System.Linq;
 using Microsoft.Crm.Sdk.Messages;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using System.Threading;
-using Microsoft.ApplicationInsights;
-using Microsoft.ApplicationInsights.Extensibility;
-using Microsoft.ApplicationInsights.Channel;
 #if NETCOREAPP
 using Microsoft.PowerPlatform.Dataverse.Client;
 #else
@@ -25,7 +22,6 @@ namespace MarkMpn.Sql4Cds.Engine
     public class Sql4CdsConnection : DbConnection
     {
         private readonly DefaultQueryExecutionOptions _options;
-        private readonly TelemetryClient _ai;
         private readonly SessionContext _session;
 
         /// <summary>
@@ -60,19 +56,7 @@ namespace MarkMpn.Sql4Cds.Engine
             _options = new DefaultQueryExecutionOptions(this, dataSources.First().Value, CancellationToken.None);
             _session = new SessionContext(dataSources, _options);
 
-            var aiConfig = new Microsoft.ApplicationInsights.Extensibility.TelemetryConfiguration
-            {
-                ConnectionString = "InstrumentationKey=79761278-a908-4575-afbf-2f4d82560da6",
-            };
-            aiConfig.TelemetryProcessorChainBuilder.Use(StripDeviceNameTelemetry);
-            _ai = new TelemetryClient(aiConfig);
-
             ApplicationName = "SQL 4 CDS ADO.NET Provider";
-        }
-
-        private ITelemetryProcessor StripDeviceNameTelemetry(ITelemetryProcessor next)
-        {
-            return new StripDeviceNameTelemetryProcessor(next);
         }
 
         private static IOrganizationService Connect(string connectionString)
@@ -227,14 +211,35 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         /// <summary>
-        /// Indicates if error telemetry should include full details including stack trace and SQL statement
+        /// Indicates if local telemetry events should include full exception details and the SQL statement.
         /// </summary>
         /// <remarks>
-        /// When this is <c>false</c>, only the fact that an error occurred and the associated SQL error number will be included.
+        /// Defaults to <c>false</c>. The engine does not transmit telemetry; subscribers control collection and export via the <see cref="Telemetry"/> event.
         /// </remarks>
         public bool IncludeDetailedErrorTelemetry { get; set; }
 
-        internal TelemetryClient TelemetryClient => _ai;
+        /// <summary>
+        /// Provides local execution, conversion and error diagnostics. No data is sent unless a subscriber exports it.
+        /// </summary>
+        public event EventHandler<Sql4CdsTelemetryEventArgs> Telemetry;
+
+        internal void OnTelemetry(string name, string queryType)
+        {
+            Telemetry?.Invoke(this, new Sql4CdsTelemetryEventArgs(name, queryType));
+        }
+
+        internal void OnTelemetry(Exception exception, string sql)
+        {
+            if (Telemetry == null)
+                return;
+
+            int? errorNumber = null;
+            if (exception is ISql4CdsErrorException sqlException && sqlException.Errors.Count > 0)
+                errorNumber = sqlException.Errors[0].Number;
+
+            Telemetry?.Invoke(this, new Sql4CdsTelemetryEventArgs(exception.GetType().FullName, errorNumber,
+                IncludeDetailedErrorTelemetry ? exception : null, IncludeDetailedErrorTelemetry ? sql : null));
+        }
 
         /// <summary>
         /// Triggered before one or more records are about to be deleted
@@ -376,23 +381,6 @@ namespace MarkMpn.Sql4Cds.Engine
         public new Sql4CdsCommand CreateCommand()
         {
             return new Sql4CdsCommand(this);
-        }
-
-        private class StripDeviceNameTelemetryProcessor : ITelemetryProcessor
-        {
-            private readonly ITelemetryProcessor _next;
-
-            public StripDeviceNameTelemetryProcessor(ITelemetryProcessor next)
-            {
-                _next = next;
-            }
-
-            public void Process(ITelemetry item)
-            {
-                item.Context.Cloud.RoleInstance = null;
-                item.Context.Cloud.RoleName = null;
-                _next.Process(item);
-            }
         }
     }
 }

@@ -1168,6 +1168,23 @@ dialog h2 {
     margin-right: 0;
 }
 
+.settings-dialog {
+    width: min(560px, 90vw);
+}
+
+.settings-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+}
+
+.settings-tabs button[aria-selected="true"] {
+    border-bottom: 2px solid var(--accent);
+    font-weight: bold;
+}
+
 .settings-list {
     display: flex;
     flex-direction: column;
@@ -1175,6 +1192,10 @@ dialog h2 {
     max-height: 60vh;
     overflow-y: auto;
     padding-right: 4px;
+}
+
+.settings-list[hidden] {
+    display: none;
 }
 
 .setting-row {

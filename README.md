@@ -239,6 +239,20 @@ You can also connect to multiple instances at once and execute queries to combin
 pass all the `IOrganizationService` instances to the `Sql4CdsConnection` constructor. You can then reference
 data from a specific instance using `instancename.dbo.tablename`.
 
+### Telemetry
+
+The engine library does not configure a telemetry destination or send usage/error reports. It has no direct Application Insights dependency.
+Applications can subscribe to the connection's `Telemetry` event to collect local `Execute`, `Convert` and `Error` diagnostics and choose their own exporter.
+Usage events expose the execution plan node type; error events expose the exception type and first SQL error number.
+SQL text and the original exception are omitted unless `IncludeDetailedErrorTelemetry` is explicitly enabled (off by default).
+Event handlers run synchronously and should be lightweight; as with other connection events, subscriber exceptions propagate to the caller.
+
+The packaged XrmToolBox, SSMS and language-server integrations export basic usage diagnostics to the SQL 4 CDS maintainer through Microsoft Application Insights by default.
+They include the library version and client name, but exclude SQL text, result data and connection details. Clear **Send basic usage and error telemetry** in XrmToolBox Settings,
+**Enable Telemetry** in the SSMS SQL 4 CDS options, or set `SQL4CDS.enableTelemetry` to `false` in an LSP client's configuration to stop reporting.
+Power Platform ToolBox exposes the same option in SQL 4 CDS Settings; VS Code also respects its global telemetry preference.
+Detailed error reporting is a separate, default-off option and requires basic telemetry to be enabled.
+
 ### Advanced Options
 
 There are various properties available on the `Sql4CdsConnection` class that you can use to control exactly how your queries are executed:
@@ -266,4 +280,5 @@ provided by the SqlClient classes for SQL Server, but add extra data specific to
 | `PreRetrieve` | This event on the connection is raised just before more data is about to be retrieved from the server. The event argument contains the number of rows already retrieved so far. The event handler can prevent the retrieval from continuing by setting the `Cancel` property of the event argument to `true`. Cancelling a data retrieval will not cancel the entire batch, but will cause it to operate only on partial results. |
 | `Progress` | This event on the connection is raised when there is some update to the internal progress of executing a query, and can be used to provide feedback to the user that their query is progressing. |
 | `InfoMessage` | This event on the connection is raised when there is some textual output from the query available. |
+| `Telemetry` | This local-only connection event reports execution, conversion and errors. The application controls whether and where to export it. |
 | `StatementCompleted` | This event on the command is raised when a statement within the current query has completed successfully. The event arguments show the number of records that were affected by the query as well as the details of the internal query plan that was executed for the statement. |

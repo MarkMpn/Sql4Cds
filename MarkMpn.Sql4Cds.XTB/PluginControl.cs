@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using System.Xml.Serialization;
 using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
+using MarkMpn.Sql4Cds.Telemetry;
 using McTools.Xrm.Connection;
 using Microsoft.ApplicationInsights;
 using Microsoft.Xrm.Sdk;
@@ -43,10 +44,8 @@ namespace MarkMpn.Sql4Cds.XTB
             _objectExplorer.CloseButtonVisible = false;
             _properties = new PropertiesWindow();
             _properties.SelectedObjectChanged += OnSelectedObjectChanged;
-            _ai = new TelemetryClient(new Microsoft.ApplicationInsights.Extensibility.TelemetryConfiguration
-            {
-                ConnectionString = "InstrumentationKey=79761278-a908-4575-afbf-2f4d82560da6"
-            });
+            ApplicationInsightsTelemetry.IsEnabled = () => Settings.Instance.EnableTelemetry;
+            _ai = ApplicationInsightsTelemetry.Client;
             tscbConnection.Items.Add("Add Connection...");
             
             TabIcon = Properties.Resources.SQL4CDS_Icon_16;
@@ -738,6 +737,8 @@ in
             using (var cmd = con.CreateCommand())
             using (var options = new QueryExecutionOptions(this, null, con, cmd))
             {
+                con.ApplicationName = "XrmToolBox";
+                ApplicationInsightsTelemetry.Attach(con);
                 options.ApplySettings(false);
                 con.UseTDSEndpoint = false;
                 cmd.CommandText = sql.Sql;
@@ -748,8 +749,6 @@ in
 
                     foreach (var query in queries)
                     {
-                        _ai.TrackEvent("Convert", new Dictionary<string, string> { ["QueryType"] = query.GetType().Name, ["Source"] = "XrmToolBox" });
-
                         var sb = new StringBuilder();
                         sb.Append("<!--\r\nCreated from query:\r\n\r\n");
                         sb.Append(query.Sql);

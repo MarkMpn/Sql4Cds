@@ -41,7 +41,7 @@ class Element {
     getBoundingClientRect() { return { left: 0, top: 0, width: 160, height: 150 }; }
 }
 
-function createGrid({ platform = "Win32", rowCount = 1000, columns = 5, fetchRows = async () => [], onExport, recordActions, onOpenRecord = () => {} } = {}) {
+function createGrid({ platform = "Win32", rowCount = 1000, columns = 5, fetchRows = async () => [], onExport, recordActions, onOpenRecord = () => {}, autoSizeColumns = true } = {}) {
     const filename = path.resolve(__dirname, "..", "src", "query", "resultsGrid.ts");
     const module = { exports: {} };
     const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -90,12 +90,26 @@ function createGrid({ platform = "Win32", rowCount = 1000, columns = 5, fetchRow
         (text) => { status.text = text; },
         onExport,
         recordActions,
+        autoSizeColumns,
     );
     gridStatuses.set(grid, status);
     grid.render = () => {};
     grid.rowCount = rowCount;
     return { grid, copied, documentListeners, frames, errors };
 }
+
+test("column auto-sizing respects the preference when the first rows arrive", async () => {
+    for (const enabled of [true, false]) {
+        const { grid } = createGrid({
+            columns: 1, autoSizeColumns: enabled,
+            fetchRows: async () => [[{ isNull: false, displayValue: "a".repeat(50) }]],
+        });
+        const initialWidth = grid.columnWidths[0];
+        grid.ensurePages(0, 1);
+        await grid.pages.get(0).pending;
+        assert.equal(grid.columnWidths[0] > initialWidth, enabled);
+    }
+});
 
 function key(grid, key, modifiers = {}) {
     let prevented = false;

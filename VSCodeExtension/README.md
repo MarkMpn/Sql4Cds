@@ -8,6 +8,12 @@ syntax.
 
 ![Screenshot](https://github.com/MarkMpn/Sql4Cds/raw/refs/heads/master/VSCodeExtension/screenshot.png)
 
+> [!NOTE]
+> This tool requires you to have the .NET 10 runtime installed. [Download it](https://dotnet.microsoft.com/en-us/download/dotnet/10.0/runtime) from Microsoft if you don't already have it.
+> On Windows, choose the "Run console apps" option to just get the core .NET runtime this requires.
+> On Linux, follow the instructions specific to your distro.
+> On macOS, the link will take you straight to the download package you need.
+
 ## Examples
 
 ```sql
@@ -19,11 +25,11 @@ WHERE  ownerid = CURRENT_USER
 
 -- Add a record using INSERT
 INSERT INTO account (name)
-VALUES ('Hello from PPTB!')
+VALUES ('Hello from VS Code!')
 
 -- UPDATE existing records
 UPDATE account
-SET    name = 'PPTB'
+SET    name = 'VS Code'
 WHERE  name = 'XrmToolBox'
 
 -- DELETE unwanted records
@@ -166,11 +172,13 @@ VS Code global-storage directory. Diagnostic output and logs remain on the machi
 and error details; review and redact them before attaching them to an issue. Passwords, client secrets, connection strings, and access tokens should never be included in support
 reports.
 
-Basic usage telemetry is reported to Microsoft Application Insights. This includes the type of statement being executed (e.g. SELECT, INSERT, UPDATE or DELETE) or, if an error
-occurred, the SQL error number. By default, no SQL query text, result data or connection details are included.
+Basic usage telemetry is enabled by default and sent by the language server to the SQL 4 CDS maintainer through Microsoft Application Insights. It includes the library version,
+client name, the type of statement being executed (e.g. SELECT, INSERT, UPDATE or DELETE) and, for errors, the exception type and SQL error number. By default, no SQL query text,
+result data or connection details are included.Disable `SQL4CDS.enableTelemetry` to stop all SQL 4 CDS reporting. Reporting is also disabled unless VS Code permits telemetry and
+`telemetry.telemetryLevel` is `all`. Changes apply to existing connections without restarting.
 
-Enable `SQL4CDS.includeDetailedErrorTelemetry` to include SQL query text and full exception details, including stack traces, in error telemetry.
-These details may contain sensitive data. This option is off by default, and changes apply to existing connections without restarting.
+Enable `SQL4CDS.includeDetailedErrorTelemetry` to include SQL query text and full exception details, including stack traces, in error telemetry when telemetry is enabled.
+These details may contain sensitive data. This option is off by default.
 
 ## Support and known limitations
 

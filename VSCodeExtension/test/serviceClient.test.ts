@@ -9,7 +9,7 @@ const script = buildSync({
   format: "cjs", external: ["vscode", "vscode-languageclient/node"]
 }).outputFiles[0].text;
 
-function fixture(failure?: Error) {
+function fixture(failure?: Error, settings: Record<string, unknown> = {}, telemetryEnabled = true, telemetryLevel = "all") {
   const calls: string[] = [];
   const requests: { method: string; params: unknown }[] = [];
   const notifications = new Map<string, (params: { type: number; message: string }) => void>();
@@ -57,10 +57,16 @@ function fixture(failure?: Error) {
   const module = { exports: {} as typeof import("../src/serviceClient") };
   vm.runInNewContext(script, {
     module, exports: module.exports,
-    require: (name: string) => name === "vscode" ? { window: {
-      showErrorMessage: (message: string) => { visible.push({ type: "error", message }); },
-      showWarningMessage: (message: string) => { visible.push({ type: "warning", message }); }
-    } } : name === "vscode-languageclient/node" ? {
+    require: (name: string) => name === "vscode" ? {
+      env: { isTelemetryEnabled: telemetryEnabled },
+      workspace: { getConfiguration: (section?: string) => ({
+        get: (key: string) => section === "telemetry" && key === "telemetryLevel" ? telemetryLevel : settings
+      }) },
+      window: {
+        showErrorMessage: (message: string) => { visible.push({ type: "error", message }); },
+        showWarningMessage: (message: string) => { visible.push({ type: "warning", message }); }
+      }
+    } : name === "vscode-languageclient/node" ? {
       LanguageClient, LogMessageNotification: { type: "window/logMessage" },
       MessageType: { Error: 1, Warning: 2, Info: 3, Log: 4 }, State
     } : nodeRequire(name)
@@ -68,8 +74,22 @@ function fixture(failure?: Error) {
   const client = new module.exports.Sql4CdsLanguageClient("1.2.3", { command: "unused" }, { documentSelector: [] });
   const service: import("../src/serviceClient").Sql4CdsService = Object.create(module.exports.Sql4CdsService.prototype);
   Object.defineProperty(service, "client", { value: client, configurable: true });
-  return { client, service, calls, requests, notifications, visible, logged };
+  return { client, service, calls, requests, notifications, visible, logged, getServiceSettings: module.exports.getServiceSettings };
 }
+
+test("telemetry defaults on but respects explicit opt-out and every restrictive host level", () => {
+  assert.equal(fixture().getServiceSettings().enableTelemetry, true);
+  assert.equal(fixture(undefined, { enableTelemetry: false, includeDetailedErrorTelemetry: true }).getServiceSettings().enableTelemetry, false);
+  assert.equal(fixture(undefined, { enableTelemetry: true }, false).getServiceSettings().enableTelemetry, false);
+  for (const level of ["off", "crash", "error"]) {
+    assert.equal(fixture(undefined, { enableTelemetry: true }, true, level).getServiceSettings().enableTelemetry, false);
+  }
+  const settings = { enableTelemetry: true, batchSize: 123, includeDetailedErrorTelemetry: true };
+  const effective = fixture(undefined, settings, false).getServiceSettings();
+  assert.equal(effective.batchSize, 123);
+  assert.equal(effective.includeDetailedErrorTelemetry, true);
+  assert.equal(settings.enableTelemetry, true, "Computing effective permissions must not overwrite saved preferences");
+});
 
 test("VS Code logs every server message and visibly notifies only warnings and errors", async () => {
   const { client, notifications, visible, logged } = fixture();

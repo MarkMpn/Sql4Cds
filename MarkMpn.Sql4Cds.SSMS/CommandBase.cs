@@ -15,6 +15,7 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.Xrm.Tooling.Connector;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using MarkMpn.Sql4Cds.SSMS.Reflection;
+using MarkMpn.Sql4Cds.Telemetry;
 
 namespace MarkMpn.Sql4Cds.SSMS
 {
@@ -26,20 +27,14 @@ namespace MarkMpn.Sql4Cds.SSMS
         private static readonly IDictionary<string, IMessageCache> _messageCache = new Dictionary<string, IMessageCache>();
         private static readonly IDictionary<TextDocument, Sql4CdsConnection> _connections = new Dictionary<TextDocument, Sql4CdsConnection>();
 
-        protected static readonly TelemetryClient _ai;
-
-        static CommandBase()
-        {
-            _ai = new TelemetryClient(new Microsoft.ApplicationInsights.Extensibility.TelemetryConfiguration
-            {
-                ConnectionString = "InstrumentationKey=79761278-a908-4575-afbf-2f4d82560da6"
-            });
-        }
+        protected static readonly TelemetryClient _ai = ApplicationInsightsTelemetry.Client;
 
         protected CommandBase(Sql4CdsPackage package, DTE2 dte)
         {
             Package = package;
             Dte = dte;
+            var settings = package.Settings;
+            ApplicationInsightsTelemetry.IsEnabled = () => settings.EnableTelemetry;
         }
 
         /// <summary>
@@ -161,6 +156,7 @@ namespace MarkMpn.Sql4Cds.SSMS
 
             con = new Sql4CdsConnection(new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase) { [dataSource.Name] = dataSource });
             con.ApplicationName = "SSMS";
+            ApplicationInsightsTelemetry.Attach(con);
             con.ReturnEntityReferenceAsGuid = true;
             _connections[ActiveDocument] = con;
             return con;

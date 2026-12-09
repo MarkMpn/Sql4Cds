@@ -8,6 +8,7 @@ using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using MarkMpn.Sql4Cds.LanguageServer.Connection;
 using MarkMpn.Sql4Cds.LanguageServer.Configuration;
 using MarkMpn.Sql4Cds.LanguageServer.Workspace;
+using MarkMpn.Sql4Cds.Telemetry;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Microsoft.VisualStudio.LanguageServer.Protocol;
 using StreamJsonRpc;
@@ -69,8 +70,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Scripting
                 var dataSources = _connections.GetAllConnections();
                 using var connection = new Sql4CdsConnection(dataSources)
                 {
-                    IncludeDetailedErrorTelemetry = Sql4CdsSettings.Instance?.IncludeDetailedErrorTelemetry ?? false
+                    IncludeDetailedErrorTelemetry = Sql4CdsSettings.Instance?.IncludeDetailedErrorTelemetry ?? false,
+                    ApplicationName = _connections.ApplicationName
                 };
+                ApplicationInsightsTelemetry.Attach(connection);
                 connection.ChangeDatabase(session.DataSource.Name);
                 connection.UseTDSEndpoint = false;
                 formatted = Format(query, new QueryFormatterOptions
@@ -110,8 +113,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Scripting
             var dataSources = _connections.GetAllConnections();
             using var connection = new Sql4CdsConnection(dataSources)
             {
-                IncludeDetailedErrorTelemetry = Sql4CdsSettings.Instance?.IncludeDetailedErrorTelemetry ?? false
+                IncludeDetailedErrorTelemetry = Sql4CdsSettings.Instance?.IncludeDetailedErrorTelemetry ?? false,
+                ApplicationName = _connections.ApplicationName
             };
+            ApplicationInsightsTelemetry.Attach(connection);
             connection.ChangeDatabase(session.DataSource.Name);
             connection.UseTDSEndpoint = false;
 

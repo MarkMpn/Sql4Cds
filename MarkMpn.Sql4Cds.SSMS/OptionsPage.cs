@@ -12,19 +12,19 @@ namespace MarkMpn.Sql4Cds.SSMS
     public class OptionsPage : DialogPage
     {
         [Category("Safety")]
-        [DisplayName("Block DELETE without WHERE")]
+        [DisplayName("Prevent DELETE without WHERE")]
         [Description("Prevents executing a DELETE command without a WHERE clause that would affect all records")]
         [DefaultValue(true)]
         public bool BlockDeleteWithoutWhere { get; set; } = true;
 
         [Category("Safety")]
-        [DisplayName("Block UPDATE without WHERE")]
+        [DisplayName("Prevent UPDATE without WHERE")]
         [Description("Prevents executing an UPDATE command without a WHERE clause that would affect all records")]
         [DefaultValue(true)]
         public bool BlockUpdateWithoutWhere { get; set; } = true;
 
         [Category("Performance")]
-        [DisplayName("Batch Size")]
+        [DisplayName("Insert/Update/Delete records in batches of")]
         [Description("The number of requests to send in each batch to the Dataverse API")]
         [DefaultValue(100)]
         public int BatchSize { get; set; } = 100;
@@ -36,13 +36,13 @@ namespace MarkMpn.Sql4Cds.SSMS
         public int MaxDegreeOfParallelism { get; set; } = 10;
 
         [Category("Behavior")]
-        [DisplayName("Use Bulk Delete")]
+        [DisplayName("Use bulk delete operations")]
         [Description("Submits eligible DELETE queries as asynchronous Dataverse bulk delete jobs. Queries finish when the job is submitted, not when the records have been deleted.")]
         [DefaultValue(false)]
         public bool UseBulkDelete { get; set; }
 
         [Category("Behavior")]
-        [DisplayName("Bypass Custom Plugins")]
+        [DisplayName("Bypass custom plugins")]
         [Description("Skips executing custom plugins in response to INSERT/UPDATE/DELETE operations")]
         [DefaultValue(false)]
         public bool BypassCustomPlugins { get; set; }
@@ -87,9 +87,15 @@ namespace MarkMpn.Sql4Cds.SSMS
         }
 
         [Category("Telemetry")]
-        [DisplayName("Include Detailed Error Telemetry")]
-        [Description("Includes full SQL query and error messages in telemetry reports when an error occurs")]
+        [DisplayName("Send basic usage and error telemetry")]
+        [Description("Sends basic usage and error telemetry to help improve SQL 4 CDS")]
         [DefaultValue(true)]
+        public bool EnableTelemetry { get; set; } = true;
+
+        [Category("Telemetry")]
+        [DisplayName("Include full SQL query and error messages in error telemetry reports")]
+        [Description("Includes full SQL query and error messages in telemetry reports when an error occurs")]
+        [DefaultValue(false)]
         public bool IncludeDetailedErrorTelemetry { get; set; }
     }
 }

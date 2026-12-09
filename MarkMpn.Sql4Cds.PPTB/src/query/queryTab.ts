@@ -16,6 +16,8 @@ export interface QueryTabHost {
     readonly includeActualPlan: boolean;
     /** Indicates if sequential line numbers should be shown in the Messages tab */
     readonly showMessageLineNumbers: boolean;
+    /** Indicates if new result grids should size columns to fit their data */
+    readonly autoSizeColumns: boolean;
     /** Indicates if new tabs should show results as text rather than in a grid */
     readonly resultsToText: boolean;
     /** Gets the connection options to use for a PPTB connection slot */
@@ -466,6 +468,7 @@ export class QueryTab {
                 copyUrl: (reference) => this.host.copyRecordUrl(reference),
                 createSelect: (reference) => void this.appendRecordSelectStatement(reference),
             },
+            this.host.autoSizeColumns,
         );
         grid.setExportEnabled(!this.running);
         this.grids.set(this.resultSetKey(summary), grid);

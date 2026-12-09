@@ -8,6 +8,12 @@ syntax.
 
 ![Screenshot](https://github.com/MarkMpn/Sql4Cds/raw/refs/heads/master/MarkMpn.Sql4Cds.PPTB/screenshot.png)
 
+> [!NOTE]
+> This tool requires you to have the .NET 10 runtime installed. [Download it](https://dotnet.microsoft.com/en-us/download/dotnet/10.0/runtime) from Microsoft if you don't already have it.
+> On Windows, choose the "Run console apps" option to just get the core .NET runtime this requires.
+> On Linux, follow the instructions specific to your distro.
+> On macOS, the link will take you straight to the download package you need.
+
 ## Examples
 
 ```sql
@@ -72,9 +78,9 @@ As you type a query, autocomplete dropdowns may appear to show possible table na
 Hover the mouse over a table, column, function or stored procedure name to view a tooltip with more details.
 
 Queries can be saved and opened to allow you to reuse them. By default, SQL 4 CDS also remembers your session - any open query tabs, including unsaved changes and the
-connection each tab was using, are reopened the next time the tool starts. Turn off the "Remember session" option in the settings if you'd prefer not to persist your
+connection each tab was using, are reopened the next time the tool starts. Turn off the "Remember session details" option in the settings if you'd prefer not to persist your
 queries. With that option off, if you close SQL 4 CDS while you have unsaved changes you'll be prompted to cancel the closure to give you chance to save them, though you
-can always click "Ignore & Close" to close the tool anyway without saving. The separate "Remember session connections" option controls whether each reopened tab
+can always click "Ignore & Close" to close the tool anyway without saving. The separate "Reopen sessions with the original connection" option controls whether each reopened tab
 reconnects to the connection it was using in the previous session.
 
 To help keep queries consistent, use the "Format" toolbar button. Your query will be adjusted with standard line breaks, spacing and other rules enforced, but the structure
@@ -105,6 +111,17 @@ create a `SELECT` statement to get more details.
 ### What this tool changes
 
 SQL 4 CDS can be used to change data in any writeable table in your environment, please use it with care!
+
+Specifically, this tool allows you to write SQL statements including:
+- `INSERT` - will add records to your instance
+- `UPDATE` - will modify records in your instance
+- `DELETE` - will remove records from your instance
+- `EXEC` or selecting from a table-valued function - may make any changes to your instance depending on the message being invoked, I can't list them all individually!
+
+Any operation may also trigger plugins that have side effects of their own that the tool cannot know about.
+
+Bypassing plugins is possible with this tool, a warning dialog will be shown for you to grant consent for this before it is allowed.
+Impersonating other users is also possible, a warning dialog will be shown for you to grant consent for this before it is allowed.
 
 ### Connections
 
@@ -185,11 +202,15 @@ For example, an assistant can invoke the tool with:
 
 The declared two-way timeout is five minutes; callers can request a longer timeout when user confirmation or a large query needs more time. An MCP timeout is not proof that a Dataverse operation was cancelled: use the tool's Cancel button and inspect the outcome before retrying a modification. Bulk delete jobs continue asynchronously once submitted.
 
-## Error telemetry
+## Telemetry
 
-The **Include detailed error telemetry** option in SQL 4 CDS Settings sends SQL query text and full exception details, including stack traces,
-to Microsoft Application Insights when an error occurs. These details may contain sensitive data. The option is off by default; changes apply
-to existing connections without restarting the tool. When disabled, error telemetry excludes SQL text and full exception details.
+Basic usage telemetry is enabled by default and sent by the language server to the SQL 4 CDS maintainer through Microsoft Application Insights.
+It includes the library version, client name, the type of statement being executed (e.g. SELECT, INSERT, UPDATE or DELETE) and, for errors, the exception type and SQL error number.
+It excludes SQL text, result data and connection details. Clear **Send basic usage and error telemetry** in SQL 4 CDS Settings to stop all reporting;
+changes apply to existing connections without restarting the tool.
+
+The separate **Include full SQL query and error messages in error telemetry reports** option adds SQL query text and full exception details, including stack traces, when an error occurs.
+These details may contain sensitive data. This option is off by default and has no effect when usage telemetry is disabled.
 
 ## Limitations
 

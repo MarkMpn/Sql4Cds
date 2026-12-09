@@ -12,6 +12,8 @@ using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts;
 using MarkMpn.Sql4Cds.LanguageServer.Pptb;
+using MarkMpn.Sql4Cds.LanguageServer.Configuration;
+using MarkMpn.Sql4Cds.Telemetry;
 using StreamJsonRpc;
 using Microsoft.Crm.Sdk.Messages;
 using Microsoft.PowerPlatform.Dataverse.Client;
@@ -33,6 +35,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         private bool _includeDetailedErrorTelemetry;
 
         public string ApplicationName { get; set; } = "SQL 4 CDS";
+
+        static ConnectionManager()
+        {
+            ApplicationInsightsTelemetry.IsEnabled = () => Sql4CdsSettings.Instance?.EnableTelemetry ?? true;
+        }
 
         public ConnectionManager(PersistentMetadataCache persistentMetadataCache, PptbRpcChunking pptbRpcChunking, JsonRpc rpc)
         {
@@ -109,6 +116,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             {
                 con = _connections.GetOrAdd(ownerUri, _ => new Sql4CdsConnection(_dataSources) { ApplicationName = ApplicationName });
                 con.IncludeDetailedErrorTelemetry = _includeDetailedErrorTelemetry;
+                ApplicationInsightsTelemetry.Attach(con);
             }
             con.ChangeDatabase(ds.Name);
 

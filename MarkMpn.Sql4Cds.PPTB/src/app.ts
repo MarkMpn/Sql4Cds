@@ -606,6 +606,10 @@ export class App implements QueryTabHost {
         return this.settings.showMessageLineNumbers;
     }
 
+    get autoSizeColumns(): boolean {
+        return this.settings.autoSizeColumns;
+    }
+
     get resultsToText(): boolean {
         return this.settings.resultsToText;
     }

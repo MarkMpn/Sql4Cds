@@ -64,7 +64,6 @@
             this.showTooltipsCheckbox = new System.Windows.Forms.CheckBox();
             this.tabControl1 = new System.Windows.Forms.TabControl();
             this.tabPage1 = new System.Windows.Forms.TabPage();
-            this.includedDetailedErrorTelemetryCheckBox = new System.Windows.Forms.CheckBox();
             this.schemaColumnOrderingCheckbox = new System.Windows.Forms.CheckBox();
             this.showFetchXMLInEstimatedExecutionPlansCheckBox = new System.Windows.Forms.CheckBox();
             this.pictureBox6 = new System.Windows.Forms.PictureBox();
@@ -86,6 +85,8 @@
             this.label18 = new System.Windows.Forms.Label();
             this.resetToolWindowsButton = new System.Windows.Forms.Button();
             this.rememberSessionCheckbox = new System.Windows.Forms.CheckBox();
+            this.enableTelemetryCheckBox = new System.Windows.Forms.CheckBox();
+            this.includedDetailedErrorTelemetryCheckBox = new System.Windows.Forms.CheckBox();
             this.tabPage6 = new System.Windows.Forms.TabPage();
             this.label26 = new System.Windows.Forms.Label();
             this.resultsGridFontSizeNumericUpDown = new System.Windows.Forms.NumericUpDown();
@@ -515,7 +516,6 @@
             // 
             // tabPage1
             // 
-            this.tabPage1.Controls.Add(this.includedDetailedErrorTelemetryCheckBox);
             this.tabPage1.Controls.Add(this.schemaColumnOrderingCheckbox);
             this.tabPage1.Controls.Add(this.showFetchXMLInEstimatedExecutionPlansCheckBox);
             this.tabPage1.Controls.Add(this.pictureBox6);
@@ -542,16 +542,6 @@
             this.tabPage1.TabIndex = 0;
             this.tabPage1.Text = "Query Execution";
             this.tabPage1.UseVisualStyleBackColor = true;
-            // 
-            // includedDetailedErrorTelemetryCheckBox
-            // 
-            this.includedDetailedErrorTelemetryCheckBox.AutoSize = true;
-            this.includedDetailedErrorTelemetryCheckBox.Location = new System.Drawing.Point(6, 216);
-            this.includedDetailedErrorTelemetryCheckBox.Name = "includedDetailedErrorTelemetryCheckBox";
-            this.includedDetailedErrorTelemetryCheckBox.Size = new System.Drawing.Size(340, 17);
-            this.includedDetailedErrorTelemetryCheckBox.TabIndex = 32;
-            this.includedDetailedErrorTelemetryCheckBox.Text = "Include full SQL query and error messages in error telemetry reports";
-            this.includedDetailedErrorTelemetryCheckBox.UseVisualStyleBackColor = true;
             // 
             // schemaColumnOrderingCheckbox
             // 
@@ -720,6 +710,8 @@
             this.tabPage3.Controls.Add(this.resetToolWindowsButton);
             this.tabPage3.Controls.Add(this.rememberSessionCheckbox);
             this.tabPage3.Controls.Add(this.showTooltipsCheckbox);
+            this.tabPage3.Controls.Add(this.enableTelemetryCheckBox);
+            this.tabPage3.Controls.Add(this.includedDetailedErrorTelemetryCheckBox);
             this.tabPage3.Location = new System.Drawing.Point(4, 22);
             this.tabPage3.Name = "tabPage3";
             this.tabPage3.Padding = new System.Windows.Forms.Padding(3);
@@ -815,6 +807,26 @@
             this.rememberSessionCheckbox.Text = "Remember session details";
             this.rememberSessionCheckbox.UseVisualStyleBackColor = true;
             this.rememberSessionCheckbox.CheckedChanged += new System.EventHandler(this.rememberSessionCheckbox_CheckedChanged);
+            // 
+            // enableTelemetryCheckBox
+            // 
+            this.enableTelemetryCheckBox.AutoSize = true;
+            this.enableTelemetryCheckBox.Location = new System.Drawing.Point(6, 171);
+            this.enableTelemetryCheckBox.Name = "enableTelemetryCheckBox";
+            this.enableTelemetryCheckBox.Size = new System.Drawing.Size(201, 17);
+            this.enableTelemetryCheckBox.TabIndex = 32;
+            this.enableTelemetryCheckBox.Text = "Send basic usage and error telemetry";
+            this.enableTelemetryCheckBox.UseVisualStyleBackColor = true;
+            // 
+            // includedDetailedErrorTelemetryCheckBox
+            // 
+            this.includedDetailedErrorTelemetryCheckBox.AutoSize = true;
+            this.includedDetailedErrorTelemetryCheckBox.Location = new System.Drawing.Point(6, 194);
+            this.includedDetailedErrorTelemetryCheckBox.Name = "includedDetailedErrorTelemetryCheckBox";
+            this.includedDetailedErrorTelemetryCheckBox.Size = new System.Drawing.Size(340, 17);
+            this.includedDetailedErrorTelemetryCheckBox.TabIndex = 33;
+            this.includedDetailedErrorTelemetryCheckBox.Text = "Include full SQL query and error messages in error telemetry reports";
+            this.includedDetailedErrorTelemetryCheckBox.UseVisualStyleBackColor = true;
             // 
             // tabPage6
             // 
@@ -1288,6 +1300,7 @@
         private System.Windows.Forms.CheckBox aiAutocompleteCheckBox;
         private System.Windows.Forms.PictureBox pictureBox5;
         private System.Windows.Forms.LinkLabel sponsorshipLinkLabel;
+        private System.Windows.Forms.CheckBox enableTelemetryCheckBox;
         private System.Windows.Forms.CheckBox includedDetailedErrorTelemetryCheckBox;
     }
 }

@@ -9,6 +9,9 @@
     <Import_RootNamespace>MarkMpn.Sql4Cds.SSMS</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)..\MarkMpn.Sql4Cds.Telemetry\ApplicationInsightsTelemetry.cs">
+      <Link>Telemetry\ApplicationInsightsTelemetry.cs</Link>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)AuthOverrideHook.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AuthParams.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CommandBase.cs" />
