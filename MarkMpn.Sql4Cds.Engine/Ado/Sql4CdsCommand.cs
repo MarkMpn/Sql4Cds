@@ -298,7 +298,7 @@ namespace MarkMpn.Sql4Cds.Engine
                     con.Open();
 
                     var cmd = con.CreateCommand();
-                    cmd.CommandTimeout = (int)TimeSpan.FromMinutes(2).TotalSeconds;
+                    cmd.CommandTimeout = CommandTimeout;
                     cmd.CommandText = SqlNode.ApplyCommandBehavior(CommandText, behavior, new NodeExecutionContext(_connection.Session, _connection.Options, null, null, null));
                     var node = new SqlNode { Sql = cmd.CommandText, DataSource = _connection.Database };
                     cmd.StatementCompleted += (_, e) =>
@@ -335,7 +335,7 @@ namespace MarkMpn.Sql4Cds.Engine
                     return new SqlDataReaderWrapper(con, cmd, behavior, node, _cts.Token, null, null);
                 }
 
-                var options = new CancellationTokenOptionsWrapper(_connection.Options, _cts, _reuseCts);
+                var options = new CancellationTokenOptionsWrapper(_connection.Options, _cts, _reuseCts, CommandTimeout);
 
                 return new Sql4CdsDataReader(this, options, behavior);
             }
@@ -348,7 +348,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
         internal Sql4CdsCommand CreateChildCommand()
         {
-            return new Sql4CdsCommand(_connection, _cts);
+            return new Sql4CdsCommand(_connection, _cts) { CommandTimeout = CommandTimeout };
         }
 
         internal void TrackException(Exception ex)

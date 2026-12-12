@@ -11,6 +11,7 @@ using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Query;
 using Microsoft.Crm.Sdk.Messages;
 using System.Threading;
+using Microsoft.Extensions.Options;
 
 namespace MarkMpn.Sql4Cds.Engine
 {
@@ -30,6 +31,8 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         public CancellationToken CancellationToken { get; }
+
+        public int CommandTimeout => 0;
 
         public bool BlockUpdateWithoutWhere { get; set; }
 
@@ -85,7 +88,7 @@ namespace MarkMpn.Sql4Cds.Engine
 #endif
                     else
                     {
-                        var whoami = (WhoAmIResponse)_connection.Session.DataSources[PrimaryDataSource].Connection.Execute(new WhoAmIRequest());
+                        var whoami = (WhoAmIResponse)_connection.Session.DataSources[PrimaryDataSource].Execute(new WhoAmIRequest(), this);
                         _userId = whoami.UserId;
                     }
                 }

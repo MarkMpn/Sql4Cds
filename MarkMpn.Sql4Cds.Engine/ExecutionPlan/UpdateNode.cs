@@ -179,7 +179,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     userRoles.LinkCriteria.AddCondition("systemuserid", Microsoft.Xrm.Sdk.Query.ConditionOperator.EqualUserId);
                     roleQry.ColumnSet = new Microsoft.Xrm.Sdk.Query.ColumnSet("roleid");
                     roleQry.TopCount = 1;
-                    var sysAdminRoles = dataSource.Connection.RetrieveMultiple(roleQry).Entities;
+                    var sysAdminRoles = ((RetrieveMultipleResponse)dataSource.Execute(new RetrieveMultipleRequest { Query = roleQry }, context.Options)).EntityCollection.Entities;
 
                     if (sysAdminRoles.Any())
                         return true;
@@ -191,7 +191,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                     var orgQry = new Microsoft.Xrm.Sdk.Query.QueryExpression("organization");
                     orgQry.ColumnSet = new Microsoft.Xrm.Sdk.Query.ColumnSet("issopintegrationenabled", "integrationuserid");
-                    var org = dataSource.Connection.RetrieveMultiple(orgQry).Entities[0];
+                    var org = ((RetrieveMultipleResponse)dataSource.Execute(new RetrieveMultipleRequest { Query = orgQry }, context.Options)).EntityCollection.Entities[0];
                     var isSOPIntegrationEnabled = org.GetAttributeValue<bool>("issopintegrationenabled");
                     var integrationUserId = org.GetAttributeValue<Guid>("integrationuserid");
 
@@ -201,7 +201,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     var userQry = new Microsoft.Xrm.Sdk.Query.QueryExpression("systemuser");
                     userQry.Criteria.AddCondition("systemuserid", Microsoft.Xrm.Sdk.Query.ConditionOperator.EqualUserId);
                     userQry.ColumnSet = new Microsoft.Xrm.Sdk.Query.ColumnSet("isintegrationuser");
-                    var user = dataSource.Connection.RetrieveMultiple(userQry).Entities[0];
+                    var user = ((RetrieveMultipleResponse)dataSource.Execute(new RetrieveMultipleRequest { Query = userQry }, context.Options)).EntityCollection.Entities[0];
                     var isIntegrationUser = user.GetAttributeValue<bool>("isintegrationuser");
 
                     return isIntegrationUser || integrationUserId == user.Id;
@@ -375,7 +375,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                                         {
                                             ComponentId = componentIdPrev,
                                             ComponentType = componentTypePrev.Value,
-                                            SolutionUniqueName = GetSolutionName(solutionIdPrev.Id, dataSource)
+                                            SolutionUniqueName = GetSolutionName(solutionIdPrev.Id, dataSource, context.Options)
                                         });
                                     }
 
@@ -383,7 +383,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                                     {
                                         ComponentId = componentIdNew,
                                         ComponentType = componentTypeNew.Value,
-                                        SolutionUniqueName = GetSolutionName(solutionIdNew.Id, dataSource),
+                                        SolutionUniqueName = GetSolutionName(solutionIdNew.Id, dataSource, context.Options),
                                         DoNotIncludeSubcomponents = rootComponentBehaviorNew != null && rootComponentBehaviorNew.Value != 0,
                                         IncludedComponentSettingsValues = rootComponentBehaviorNew != null && rootComponentBehaviorNew.Value == 2 ? Array.Empty<string>() : null,
                                         AddRequiredComponents = false
@@ -717,10 +717,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 fault.ErrorCode != 404; // Elastic tables
         }
 
-        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req)
+        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             if (!req.Requests.All(r => r is UpdateRequest || r is UpdateMultipleRequest))
-                return base.ExecuteMultiple(dataSource, org, meta, req);
+                return base.ExecuteMultiple(dataSource, org, meta, req, options);
 
             if (meta.DataProviderId == DataProviders.ElasticDataProvider || meta.DataProviderId == null &&
                 dataSource.MessageCache.IsMessageAvailable(meta.LogicalName, "UpdateMultiple") &&
@@ -745,7 +745,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 try
                 {
-                    dataSource.Execute(org, updateMultiple);
+                    dataSource.Execute(org, updateMultiple, options);
 
                     var multipleResp = new ExecuteMultipleResponse
                     {
@@ -817,7 +817,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
             }
 
-            return base.ExecuteMultiple(dataSource, org, meta, req);
+            return base.ExecuteMultiple(dataSource, org, meta, req, options);
         }
 
         public override string ToString()

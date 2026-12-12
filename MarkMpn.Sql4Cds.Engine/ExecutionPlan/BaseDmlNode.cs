@@ -862,7 +862,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 try
                 {
                     ShowProgress(options, operationNames, meta, null);
-                    var response = dataSource.Execute(org, req);
+                    var response = dataSource.Execute(org, req, options);
                     Interlocked.Increment(ref _successCount);
 
                     loopState.IncrementSuccessfulExecution();
@@ -961,7 +961,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 try
                 {
                     ShowProgress(options, operationNames, meta, null);
-                    var resp = ExecuteMultiple(dataSource, org, meta, req);
+                    var resp = ExecuteMultiple(dataSource, org, meta, req, options);
 
                     loopState.IncrementSuccessfulExecution();
 
@@ -1085,23 +1085,23 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return true;
         }
 
-        protected virtual ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req)
+        protected virtual ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
-            return (ExecuteMultipleResponse)dataSource.Execute(org, req);
+            return (ExecuteMultipleResponse)dataSource.Execute(org, req, options);
         }
 
-        protected string GetSolutionName(Guid solutionId, DataSource dataSource)
+        protected string GetSolutionName(Guid solutionId, DataSource dataSource, IQueryExecutionOptions options)
         {
             if (_solutionNames == null)
                 _solutionNames = new ConcurrentDictionary<Guid, string>();
 
             return _solutionNames.GetOrAdd(solutionId, id =>
             {
-                var solution = (RetrieveResponse)dataSource.Execute(dataSource.Connection, new RetrieveRequest
+                var solution = (RetrieveResponse)dataSource.Execute(new RetrieveRequest
                 {
                     Target = new EntityReference("solution", id),
                     ColumnSet = new ColumnSet("uniquename")
-                });
+                }, options);
                 return solution.Entity.GetAttributeValue<string>("uniquename");
             });
         }

@@ -36,7 +36,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             var progressMessage = $"Retrieving {GetDisplayName(0, meta)} count...";
             context.Options.Progress(0, progressMessage);
 
-            var count = ((RetrieveTotalRecordCountResponse)dataSource.Connection.Execute(new RetrieveTotalRecordCountRequest { EntityNames = new[] { EntityName } })).EntityRecordCountCollection[EntityName];
+            var count = ((RetrieveTotalRecordCountResponse)dataSource.Execute(new RetrieveTotalRecordCountRequest { EntityNames = new[] { EntityName } }, context.Options)).EntityRecordCountCollection[EntityName];
 
             var resultEntity = new Entity(EntityName)
             {

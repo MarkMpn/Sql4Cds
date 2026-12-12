@@ -18,6 +18,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             _options = options;
 
             CancellationToken = options.CancellationToken;
+            CommandTimeout = options.CommandTimeout;
             BlockUpdateWithoutWhere = options.BlockUpdateWithoutWhere;
             BlockDeleteWithoutWhere = options.BlockDeleteWithoutWhere;
             UseBulkDelete = options.UseBulkDelete;
@@ -33,6 +34,8 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         }
 
         public CancellationToken CancellationToken { get; set; }
+
+        public int CommandTimeout { get; set; }
 
         public bool BlockUpdateWithoutWhere { get; set; }
 
