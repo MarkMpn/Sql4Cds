@@ -45,7 +45,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
 
         public static DataSource DataSource(string path, JsonRpc rpc, IOrganizationService service)
         {
-            return new DataSourceWithInfo(service, "https://example.invalid", new PersistentMetadataCache(path, rpc));
+            return new DataSourceWithInfo(service, "https://example.invalid", new PersistentMetadataCache(path, rpc), "test");
         }
 
         internal sealed class MetadataTransport : IWebApiTransport

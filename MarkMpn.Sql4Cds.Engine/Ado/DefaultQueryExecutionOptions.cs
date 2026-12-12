@@ -11,7 +11,6 @@ using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Query;
 using Microsoft.Crm.Sdk.Messages;
 using System.Threading;
-using Microsoft.Extensions.Options;
 
 namespace MarkMpn.Sql4Cds.Engine
 {
