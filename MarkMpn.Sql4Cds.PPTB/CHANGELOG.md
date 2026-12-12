@@ -2,6 +2,10 @@
 
 All notable changes to the SQL 4 CDS extension for Power Platform ToolBox are documented here.
 
+## [10.6.2](https://github.com/MarkMpn/Sql4Cds/releases/tag/v10.6.2) - 2026-12-12
+
+Rereleased to fix an issue with the Power Platform ToolBox marketplace that caused the extension to fail to load
+
 ## [10.6.1](https://github.com/MarkMpn/Sql4Cds/releases/tag/v10.6.1) - 2026-12-09
 
 Improved handling of variables when mixing TDS Endpoint and internal statements in a batch
