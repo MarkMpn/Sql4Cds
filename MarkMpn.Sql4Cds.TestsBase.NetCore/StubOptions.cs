@@ -6,6 +6,8 @@ namespace MarkMpn.Sql4Cds.TestsBase.NetCore
     {
         CancellationToken IQueryExecutionOptions.CancellationToken => CancellationToken.None;
 
+        int IQueryExecutionOptions.CommandTimeout => 0;
+
         bool IQueryExecutionOptions.BlockUpdateWithoutWhere => false;
 
         bool IQueryExecutionOptions.BlockDeleteWithoutWhere => false;

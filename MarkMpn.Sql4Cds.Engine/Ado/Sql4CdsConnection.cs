@@ -345,7 +345,7 @@ namespace MarkMpn.Sql4Cds.Engine
                     return svc.ConnectedOrgVersion.ToString();
 #endif
 
-                var resp = (RetrieveVersionResponse) dataSource.Connection.Execute(new RetrieveVersionRequest());
+                var resp = (RetrieveVersionResponse)dataSource.Execute(new RetrieveVersionRequest());
                 return resp.Version;
             }
         }
