@@ -219,7 +219,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 {
                     ComponentId = (Guid)attributeAccessors["objectid"](context),
                     ComponentType = ((OptionSetValue)attributeAccessors["componenttype"](context)).Value,
-                    SolutionUniqueName = GetSolutionName(((EntityReference)attributeAccessors["solutionid"](context)).Id, dataSource)
+                    SolutionUniqueName = GetSolutionName(((EntityReference)attributeAccessors["solutionid"](context)).Id, dataSource, context.Options)
                 };
             }
             else if (meta.IsIntersect == true)
@@ -272,10 +272,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 fault.ErrorCode != 404; // Elastic tables
         }
 
-        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req)
+        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             if (!req.Requests.All(r => r is DeleteRequest))
-                return base.ExecuteMultiple(dataSource, org, meta, req);
+                return base.ExecuteMultiple(dataSource, org, meta, req, options);
 
             if (meta.DataProviderId == DataProviders.ElasticDataProvider
                 && req.Requests.Cast<DeleteRequest>().GroupBy(r => r.Target.LogicalName).Count() == 1
@@ -298,7 +298,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 try
                 {
-                    dataSource.Execute(org, deleteMultiple);
+                    dataSource.Execute(org, deleteMultiple, options);
 
                     var multipleResp = new ExecuteMultipleResponse
                     {
@@ -370,7 +370,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
             }
 
-            return base.ExecuteMultiple(dataSource, org, meta, req);
+            return base.ExecuteMultiple(dataSource, org, meta, req, options);
         }
 
         public override string ToString()

@@ -31,6 +31,8 @@ namespace MarkMpn.Sql4Cds.Engine
 
         public CancellationToken CancellationToken { get; }
 
+        public int CommandTimeout => 0;
+
         public bool BlockUpdateWithoutWhere { get; set; }
 
         public bool BlockDeleteWithoutWhere { get; set; }
@@ -85,7 +87,7 @@ namespace MarkMpn.Sql4Cds.Engine
 #endif
                     else
                     {
-                        var whoami = (WhoAmIResponse)_connection.Session.DataSources[PrimaryDataSource].Connection.Execute(new WhoAmIRequest());
+                        var whoami = (WhoAmIResponse)_connection.Session.DataSources[PrimaryDataSource].Execute(new WhoAmIRequest(), this);
                         _userId = whoami.UserId;
                     }
                 }

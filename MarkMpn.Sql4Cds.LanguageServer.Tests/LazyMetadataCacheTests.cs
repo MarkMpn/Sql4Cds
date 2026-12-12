@@ -229,16 +229,30 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 }
                 if (request is RetrieveMultipleRequest retrieveMultiple)
                 {
-                    Assert.IsInstanceOfType<FetchExpression>(retrieveMultiple.Query);
                     var response = new RetrieveMultipleResponse();
-                    response.Results["EntityCollection"] = new EntityCollection(new[]
+                    EntityCollection result;
+
+                    if (retrieveMultiple.Query is QueryExpression query && query.EntityName == "organization")
                     {
-                        new Entity("systemuser")
+                        result = new EntityCollection(new[]
                         {
-                            ["domainname"] = "test",
-                            ["organization.localeid"] = new AliasedValue("organization", "localeid", 1033)
-                        }
-                    });
+                            new Entity("organization") { ["name"] = "test" }
+                        });
+                    }
+                    else
+                    {
+                        Assert.IsInstanceOfType<FetchExpression>(retrieveMultiple.Query);
+                        result = new EntityCollection(new[]
+                        {
+                            new Entity("systemuser")
+                            {
+                                ["domainname"] = "test",
+                                ["organization.localeid"] = new AliasedValue("organization", "localeid", 1033)
+                            }
+                        });
+                    }
+
+                    response.Results["EntityCollection"] = result;
                     return response;
                 }
                 if (request is RetrieveMetadataChangesRequest changes &&

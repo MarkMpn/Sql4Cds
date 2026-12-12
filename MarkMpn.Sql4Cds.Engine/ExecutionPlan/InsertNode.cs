@@ -280,7 +280,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 {
                     ComponentId = componentId,
                     ComponentType = componentType.Value,
-                    SolutionUniqueName = GetSolutionName(solutionId.Id, dataSource),
+                    SolutionUniqueName = GetSolutionName(solutionId.Id, dataSource, context.Options),
                     DoNotIncludeSubcomponents = rootComponentBehavior != null && rootComponentBehavior.Value != 0,
                     IncludedComponentSettingsValues = rootComponentBehavior != null && rootComponentBehavior.Value == 2 ? Array.Empty<string>() : null,
                     AddRequiredComponents = false
@@ -363,10 +363,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 parameterValues["@@IDENTITY"] = new SqlEntityReference(DataSource, LogicalName, create.id);
         }
 
-        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req)
+        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             if (!req.Requests.All(r => r is CreateRequest))
-                return base.ExecuteMultiple(dataSource, org, meta, req);
+                return base.ExecuteMultiple(dataSource, org, meta, req, options);
 
             if (meta.DataProviderId == DataProviders.ElasticDataProvider || meta.DataProviderId == null && dataSource.MessageCache.IsMessageAvailable(meta.LogicalName, "CreateMultiple"))
             {
@@ -386,7 +386,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 try
                 {
-                    var resp = dataSource.Execute(org, createMultiple);
+                    var resp = dataSource.Execute(org, createMultiple, options);
                     var ids = (Guid[])resp["Ids"];
 
                     var multipleResp = new ExecuteMultipleResponse
@@ -459,7 +459,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
             }
 
-            return base.ExecuteMultiple(dataSource, org, meta, req);
+            return base.ExecuteMultiple(dataSource, org, meta, req, options);
         }
 
         public override string ToString()

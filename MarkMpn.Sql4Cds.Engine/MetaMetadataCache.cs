@@ -22,6 +22,8 @@ namespace MarkMpn.Sql4Cds.Engine
         {
             public CancellationToken CancellationToken => throw new NotImplementedException();
 
+            public int CommandTimeout => 0;
+
             public bool BlockUpdateWithoutWhere => throw new NotImplementedException();
 
             public bool BlockDeleteWithoutWhere => throw new NotImplementedException();

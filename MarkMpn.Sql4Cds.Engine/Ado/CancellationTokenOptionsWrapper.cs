@@ -12,16 +12,19 @@ namespace MarkMpn.Sql4Cds.Engine
         private readonly IQueryExecutionOptions _options;
         private readonly bool _reuseCts;
 
-        public CancellationTokenOptionsWrapper(IQueryExecutionOptions options, CancellationTokenSource cts, bool reuseCts)
+        public CancellationTokenOptionsWrapper(IQueryExecutionOptions options, CancellationTokenSource cts, bool reuseCts, int commandTimeout)
         {
             _options = options;
             CancellationTokenSource = cts;
             _reuseCts = reuseCts;
+            CommandTimeout = commandTimeout;
         }
 
         public CancellationTokenSource CancellationTokenSource { get; }
 
         public CancellationToken CancellationToken => CancellationTokenSource.Token;
+
+        public int CommandTimeout { get; }
 
         public bool BlockUpdateWithoutWhere => _options.BlockUpdateWithoutWhere;
 

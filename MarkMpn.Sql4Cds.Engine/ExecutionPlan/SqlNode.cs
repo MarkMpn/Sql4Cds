@@ -120,7 +120,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     var con = TDSEndpoint.Connect(dataSource);
 
                     var cmd = con.CreateCommand();
-                    cmd.CommandTimeout = (int)TimeSpan.FromMinutes(2).TotalSeconds;
+                    cmd.CommandTimeout = context.Options.CommandTimeout;
                     cmd.CommandText = ApplyCommandBehavior(Sql, behavior, context);
                     cmd.CommandText = RetrieveParameterValues(context, cmd.CommandText, out var identifierColumnName);
 

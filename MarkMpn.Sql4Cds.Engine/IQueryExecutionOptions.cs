@@ -17,6 +17,11 @@ namespace MarkMpn.Sql4Cds.Engine
         CancellationToken CancellationToken { get; }
 
         /// <summary>
+        /// The maximum execution time for the entire query, in seconds
+        /// </summary>
+        int CommandTimeout { get; }
+
+        /// <summary>
         /// Allows the query execution to report progress
         /// </summary>
         /// <param name="progress">The progress (0-1) to report back to the caller</param>

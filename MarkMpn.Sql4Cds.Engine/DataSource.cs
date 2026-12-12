@@ -1,10 +1,13 @@
 ﻿using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.ServiceModel;
+using System.Threading;
 using System.Threading.Tasks;
 
 #if NETCOREAPP
@@ -21,6 +24,7 @@ namespace MarkMpn.Sql4Cds.Engine
     public class DataSource
     {
         private Collation _defaultCollation;
+        private static readonly object TimeoutLock = new object();
 
         /// <summary>
         /// Creates a new <see cref="DataSource"/> using default values based on an existing connection.
@@ -88,7 +92,7 @@ namespace MarkMpn.Sql4Cds.Engine
             OrderByEntityNameAvailable = Version >= new Version("9.1.0.25249");
         }
 
-        private static string GetName(IOrganizationService org)
+        private string GetName(IOrganizationService org)
         {
             string name = null;
 
@@ -111,7 +115,8 @@ namespace MarkMpn.Sql4Cds.Engine
 
             if (name == null)
             {
-                var orgDetails = org.RetrieveMultiple(new QueryExpression("organization") { ColumnSet = new ColumnSet("name") }).Entities[0];
+                var response = (RetrieveMultipleResponse)Execute(org, new RetrieveMultipleRequest { Query = new QueryExpression("organization") { ColumnSet = new ColumnSet("name") } });
+                var orgDetails = response.EntityCollection.Entities[0];
                 name = orgDetails.GetAttributeValue<string>("name");
             }
 
@@ -228,41 +233,32 @@ namespace MarkMpn.Sql4Cds.Engine
 
             try
             {
-                var task = Task.Run(() =>
+                for (var retry = 0; ; retry++)
                 {
-                    for (var retry = 0; ; retry++)
+                    try
                     {
-                        try
-                        {
-                            return Execute(Connection, request);
-                        }
-                        catch (FaultException<OrganizationServiceFault> ex)
-                        {
-                            if (!ex.IsThrottlingException(out var retryDelay))
-                                throw;
-
-                            options.Progress(0, logMessage + $" (paused until {DateTime.Now.Add(retryDelay).ToShortTimeString()} due to service protection limits)");
-                            Task.Delay(retryDelay, options.CancellationToken).Wait();
-                        }
+                        return Execute(request, options);
                     }
-                });
+                    catch (FaultException<OrganizationServiceFault> ex)
+                    {
+                        if (!ex.IsThrottlingException(out var retryDelay))
+                            throw;
 
-                try
-                {
-                    task.Wait(options.CancellationToken);
+                        options.Progress(0, logMessage + $" (paused until {DateTime.Now.Add(retryDelay).ToShortTimeString()} due to service protection limits)");
+                        Task.Delay(retryDelay, options.CancellationToken).GetAwaiter().GetResult();
+                    }
                 }
-                catch (AggregateException ex)
-                {
-                    throw ex.InnerException;
-                }
-
-                return task.Result;
             }
             finally
             {
                 if (crmService != null)
                     crmService.MaxRetryCount = oldRetryCount;
             }
+        }
+
+        internal OrganizationResponse Execute(OrganizationRequest request, IQueryExecutionOptions options = null)
+        {
+            return Execute(Connection, request, options);
         }
 
         /// <summary>
@@ -274,17 +270,86 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <remarks>
         /// This method automatically preserves the session token for Elastic table consistency
         /// </remarks>
-        internal OrganizationResponse Execute(IOrganizationService org, OrganizationRequest request)
+        internal OrganizationResponse Execute(IOrganizationService org, OrganizationRequest request, IQueryExecutionOptions options = null)
         {
+            var cancellationToken = options?.CancellationToken ?? CancellationToken.None;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (options != null)
+                SetTimeout(org, options.CommandTimeout);
+
             if (!String.IsNullOrEmpty(SessionToken))
                 request["SessionToken"] = SessionToken;
 
-            var resp = org.Execute(request);
+            OrganizationResponse resp;
+            if (cancellationToken.CanBeCanceled)
+            {
+                var task = Task.Run(() => org.Execute(request), cancellationToken);
+                try
+                {
+                    task.Wait(cancellationToken);
+                }
+                catch (AggregateException ex)
+                {
+                    throw ex.InnerException;
+                }
+                resp = task.Result;
+            }
+            else
+            {
+                resp = org.Execute(request);
+            }
 
             if (resp.Results.TryGetValue("x-ms-session-token", out var newToken) && newToken != null)
                 SessionToken = newToken.ToString();
 
             return resp;
+        }
+
+        private static void SetTimeout(IOrganizationService org, int commandTimeout)
+        {
+            var timeout = TimeSpan.FromSeconds(commandTimeout == 0 ? 60 * 60 * 24 : Math.Min(commandTimeout, 60 * 60 * 24));
+#if NETCOREAPP
+            if (org is ServiceClient serviceClient)
+            {
+                lock (TimeoutLock)
+                {
+                    if (ServiceClient.MaxConnectionTimeout < timeout)
+                        ServiceClient.MaxConnectionTimeout = timeout;
+                }
+
+                org = typeof(ServiceClient).GetProperty("DataverseService", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(serviceClient) as IOrganizationService;
+            }
+#else
+            if (org is CrmServiceClient serviceClient)
+            {
+                lock (TimeoutLock)
+                {
+                    if (CrmServiceClient.MaxConnectionTimeout < timeout)
+                        CrmServiceClient.MaxConnectionTimeout = timeout;
+                }
+
+                org = (IOrganizationService)serviceClient.OrganizationWebProxyClient ?? serviceClient.OrganizationServiceProxy;
+            }
+#endif
+            lock (TimeoutLock)
+            {
+                if (org is Microsoft.Xrm.Sdk.Client.OrganizationServiceProxy proxy && proxy.Timeout < timeout)
+                {
+                    proxy.Timeout = timeout;
+                }
+                else if (org is ClientBase<IOrganizationService> webProxy)
+                {
+                    if (webProxy.InnerChannel.OperationTimeout < timeout)
+                        webProxy.InnerChannel.OperationTimeout = timeout;
+
+                    if (webProxy.Endpoint.Binding.SendTimeout < timeout)
+                        webProxy.Endpoint.Binding.SendTimeout = timeout;
+
+                    if (webProxy.Endpoint.Binding.ReceiveTimeout < timeout)
+                        webProxy.Endpoint.Binding.ReceiveTimeout = timeout;
+                }
+            }
         }
 
         private Collation LoadDefaultCollation()
@@ -293,7 +358,7 @@ namespace MarkMpn.Sql4Cds.Engine
             {
                 ColumnSet = new ColumnSet("localeid")
             };
-            var org = Connection.RetrieveMultiple(qry).Entities.FirstOrDefault();
+            var org = ((RetrieveMultipleResponse)Execute(new RetrieveMultipleRequest { Query = qry })).EntityCollection.Entities.FirstOrDefault();
 
             if (org == null)
                 return Collation.USEnglish;

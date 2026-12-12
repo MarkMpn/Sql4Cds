@@ -62,7 +62,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 using (_timer.Run())
                 {
                     Source.ApplyParameterValues(context);
-                    query = ((FetchXmlToQueryExpressionResponse)dataSource.Connection.Execute(new FetchXmlToQueryExpressionRequest { FetchXml = Source.FetchXmlString })).Query;
+                    query = ((FetchXmlToQueryExpressionResponse)dataSource.Execute(new FetchXmlToQueryExpressionRequest { FetchXml = Source.FetchXmlString }, context.Options)).Query;
                     meta = dataSource.Metadata[query.EntityName];
                 }
 
@@ -87,7 +87,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                         CCRecipients = Array.Empty<Guid>()
                     };
 
-                    var resp = (BulkDeleteResponse)dataSource.Connection.Execute(req);
+                    var resp = (BulkDeleteResponse)dataSource.Execute(req, context.Options);
 
                     recordsAffected = 1;
                     message = "Bulk delete job started";

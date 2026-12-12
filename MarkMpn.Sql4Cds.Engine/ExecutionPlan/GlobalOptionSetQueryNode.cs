@@ -247,7 +247,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (!context.Session.DataSources.TryGetValue(DataSource, out var dataSource))
                 throw new NotSupportedQueryFragmentException("Missing datasource " + DataSource);
 
-            var resp = (RetrieveAllOptionSetsResponse)dataSource.Connection.Execute(new RetrieveAllOptionSetsRequest());
+            var resp = (RetrieveAllOptionSetsResponse)dataSource.Execute(new RetrieveAllOptionSetsRequest(), context.Options);
             var eec = new ExpressionExecutionContext(context);
 
             var results = resp.OptionSetMetadata.Select(os => new { OptionSet = os, Value = default(OptionMetadata) });

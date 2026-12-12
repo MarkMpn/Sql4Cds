@@ -1166,7 +1166,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (!context.Session.DataSources.TryGetValue(DataSource, out var dataSource))
                 throw new NotSupportedQueryFragmentException("Missing datasource " + DataSource);
 
-            var resp = (RetrieveMetadataChangesResponse)dataSource.Connection.Execute(new RetrieveMetadataChangesRequest { Query = query });
+            var resp = (RetrieveMetadataChangesResponse)dataSource.Execute(new RetrieveMetadataChangesRequest { Query = query }, context.Options);
             var eec = new ExpressionExecutionContext(context);
 
             var results = resp.EntityMetadata.Select(e => new { Entity = e, Attribute = (AttributeMetadata)null, Relationship = (RelationshipMetadataBase)null, Key = (EntityKeyMetadata)null, Value = (OptionMetadata)null });

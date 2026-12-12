@@ -12,8 +12,7 @@
     <description>Convert SQL queries to FetchXml and execute them against Dataverse / D365</description>
     <summary>Convert SQL queries to FetchXml and execute them against Dataverse / D365</summary>
     <releaseNotes>Improvements:
-* Improved handling of variables when mixing TDS Endpoint and internal statements in a batch
-* New options to control telemetry and error reporting
+* Apply command timeouts to API calls to Dataverse / D365 to avoid unexpected timeout exceptions
     </releaseNotes>
     <copyright>Copyright © 2020 Mark Carrington</copyright>
     <language>en-GB</language>
