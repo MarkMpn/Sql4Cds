@@ -746,7 +746,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     ["Targets"] = entities
                 };
 
-                AddBypassParameters(updateMultiple);
+                this.AddBypassParameters(updateMultiple);
 
                 try
                 {

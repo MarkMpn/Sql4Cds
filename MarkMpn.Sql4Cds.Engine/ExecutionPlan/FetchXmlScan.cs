@@ -21,7 +21,7 @@ using Microsoft.Xrm.Sdk.Query;
 
 namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 {
-    class FetchXmlScan : BaseDataNode, IFetchXmlExecutionPlanNode, IExecutionPlanNodeWarning
+    class FetchXmlScan : BaseDataNode, IFetchXmlExecutionPlanNode, IExecutionPlanNodeWarning, IBypassBusinessLogicExecutionPlanNode
     {
         class ParameterizedCondition
         {
@@ -374,7 +374,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
             }
 
-            AddBypassParameters(req);
+            this.AddBypassParameters(req);
 
             EntityCollection res;
 
@@ -457,24 +457,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 if (pagingFilter != null)
                     Entity.Items = Entity.Items.Except(new[] { pagingFilter }).ToArray();
-            }
-        }
-
-        protected void AddBypassParameters(OrganizationRequest request)
-        {
-            if (BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomSync ||
-                BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomAsync)
-            {
-                request.Parameters["BypassBusinessLogicExecution"] = BypassBusinessLogicExecution.ToString();
-            }
-            else if (BypassBusinessLogicExecution == (BypassBusinessLogicExecution.CustomSync | BypassBusinessLogicExecution.CustomAsync))
-            {
-                request.Parameters["BypassBusinessLogicExecution"] = "CustomSync,CustomAsync";
-            }
-
-            if (BypassBusinessLogicExecutionStepIds?.Length > 0)
-            {
-                request.Parameters["BypassBusinessLogicExecutionStepIds"] = String.Join(",", BypassBusinessLogicExecutionStepIds);
             }
         }
 
@@ -1694,9 +1676,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             {
                 ConvertQueryHints(hints);
                 ApplyPageSizeHint(hints);
-                BypassBusinessLogicExecution = GetBypassBusinessLogicExecution(context, hints);
-                BypassBusinessLogicExecutionStepIds = GetBypassBusinessLogicExecutionStepIds(context, hints);
-                SuppressCallbackRegistrationExpanderJob = GetSuppressCallbackRegistrationExpanderJob(context, hints);
+                this.ApplyBypassHints(context, hints);
             }
 
             // Move partitionid filter to partitionId parameter
@@ -1897,89 +1877,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(pageSizeHints[0])) { Suggestion = $"'{pageSize}' is out of range for FETCHXML_PAGE_SIZE option, must be between 1 and 5000" };
 
             FetchXml.count = pageSize.ToString(CultureInfo.InvariantCulture);
-        }
-
-        private BypassBusinessLogicExecution GetBypassBusinessLogicExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return context.Options.BypassCustomPlugins ? BypassBusinessLogicExecution.CustomSync : BypassBusinessLogicExecution.None;
-
-            var hints = new[]
-            {
-                "BYPASS_CUSTOM_PLUGIN_EXECUTION",
-                "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC",
-                "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC",
-            };
-
-            var bypassBusinessLogicExecution = queryHints
-                .OfType<UseHintList>()
-                .SelectMany(hint => hint.Hints)
-                .Where(hint => hints.Contains(hint.Value, StringComparer.OrdinalIgnoreCase))
-                .ToArray();
-
-            if (bypassBusinessLogicExecution.Length == 0)
-                return context.Options.BypassCustomPlugins ? BypassBusinessLogicExecution.CustomSync : BypassBusinessLogicExecution.None;
-
-            var bypass = BypassBusinessLogicExecution.None;
-
-            foreach (var hint in bypassBusinessLogicExecution)
-            {
-                switch (hint.Value.ToUpperInvariant())
-                {
-                    case "BYPASS_CUSTOM_PLUGIN_EXECUTION":
-                        bypass |= BypassBusinessLogicExecution.CustomSync;
-                        break;
-                    case "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC":
-                        bypass |= BypassBusinessLogicExecution.CustomSync;
-                        break;
-                    case "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC":
-                        bypass |= BypassBusinessLogicExecution.CustomAsync;
-                        break;
-                    default:
-                        throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(bypassBusinessLogicExecution[0]));
-                }
-            }
-
-            return bypass;
-        }
-
-        private Guid[] GetBypassBusinessLogicExecutionStepIds(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return Array.Empty<Guid>();
-
-            const string hintPrefix = "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID_";
-
-            var stepIds = queryHints
-                .OfType<UseHintList>()
-                .SelectMany(hint => hint.Hints)
-                .Where(hint => hint.Value.StartsWith(hintPrefix, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-
-            var stepGuids = new List<Guid>();
-
-            foreach (var hint in stepIds)
-            {
-                if (!Guid.TryParse(hint.Value.Substring(hintPrefix.Length), out var stepId))
-                    throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(hint)) { Suggestion = "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID requires a valid GUID value" };
-
-                stepGuids.Add(stepId);
-            }
-
-            return stepGuids.ToArray();
-        }
-
-        private bool GetSuppressCallbackRegistrationExpanderJob(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return false;
-
-            var suppress = queryHints
-                .OfType<UseHintList>()
-                .Where(hint => hint.Hints.Any(s => s.Value.Equals("SUPPRESS_CALLBACK_REGISTRATION_EXPANDER_JOB", StringComparison.OrdinalIgnoreCase)))
-                .Any();
-
-            return suppress;
         }
 
         private void NormalizeFilters(NodeCompilationContext context)

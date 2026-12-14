@@ -299,7 +299,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     ["Targets"] = entities
                 };
 
-                AddBypassParameters(deleteMultiple);
+                this.AddBypassParameters(deleteMultiple);
 
                 try
                 {

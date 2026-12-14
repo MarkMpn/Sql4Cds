@@ -25,7 +25,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
     /// <summary>
     /// A base class for execution plan nodes that implement a DML operation
     /// </summary>
-    abstract class BaseDmlNode : BaseNode, IDmlQueryExecutionPlanNode, ISingleSourceExecutionPlanNode
+    abstract class BaseDmlNode : BaseNode, IDmlQueryExecutionPlanNode, ISingleSourceExecutionPlanNode, IBypassBusinessLogicExecutionPlanNode
     {
         /// <summary>
         /// Temporarily applies global settings to improve the performance of parallel operations
@@ -311,9 +311,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
             MaxDOP = GetMaxDOP(context, hints);
             BatchSize = GetBatchSize(context, hints);
-            BypassBusinessLogicExecution = GetBypassBusinessLogicExecution(context, hints);
-            BypassBusinessLogicExecutionStepIds = GetBypassBusinessLogicExecutionStepIds(context, hints);
-            SuppressCallbackRegistrationExpanderJob = GetSuppressCallbackRegistrationExpanderJob(context, hints);
+            this.ApplyBypassHints(context, hints);
             ContinueOnError = GetContinueOnError(context, hints);
 
             if (Source is IDataExecutionPlanNodeInternal source)
@@ -353,89 +351,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
 
             return context.Options.BatchSize;
-        }
-
-        private BypassBusinessLogicExecution GetBypassBusinessLogicExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return context.Options.BypassCustomPlugins ? BypassBusinessLogicExecution.CustomSync : BypassBusinessLogicExecution.None;
-
-            var hints = new[]
-            {
-                "BYPASS_CUSTOM_PLUGIN_EXECUTION",
-                "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC",
-                "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC",
-            };
-
-            var bypassBusinessLogicExecution = queryHints
-                .OfType<UseHintList>()
-                .SelectMany(hint => hint.Hints)
-                .Where(hint => hints.Contains(hint.Value, StringComparer.OrdinalIgnoreCase))
-                .ToArray();
-
-            if (bypassBusinessLogicExecution.Length == 0)
-                return context.Options.BypassCustomPlugins ? BypassBusinessLogicExecution.CustomSync : BypassBusinessLogicExecution.None;
-
-            var bypass = BypassBusinessLogicExecution.None;
-
-            foreach (var hint in bypassBusinessLogicExecution)
-            {
-                switch (hint.Value.ToUpperInvariant())
-                {
-                    case "BYPASS_CUSTOM_PLUGIN_EXECUTION":
-                        bypass |= BypassBusinessLogicExecution.CustomSync;
-                        break;
-                    case "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC":
-                        bypass |= BypassBusinessLogicExecution.CustomSync;
-                        break;
-                    case "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC":
-                        bypass |= BypassBusinessLogicExecution.CustomAsync;
-                        break;
-                    default:
-                        throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(bypassBusinessLogicExecution[0]));
-                }
-            }
-
-            return bypass;
-        }
-
-        private Guid[] GetBypassBusinessLogicExecutionStepIds(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return Array.Empty<Guid>();
-
-            const string hintPrefix = "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID_";
-
-            var stepIds = queryHints
-                .OfType<UseHintList>()
-                .SelectMany(hint => hint.Hints)
-                .Where(hint => hint.Value.StartsWith(hintPrefix, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-
-            var stepGuids = new List<Guid>();
-
-            foreach (var hint in stepIds)
-            {
-                if (!Guid.TryParse(hint.Value.Substring(hintPrefix.Length), out var stepId))
-                    throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(hint)) { Suggestion = "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID requires a valid GUID value" };
-
-                stepGuids.Add(stepId);
-            }
-
-            return stepGuids.ToArray();
-        }
-
-        private bool GetSuppressCallbackRegistrationExpanderJob(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return false;
-
-            var suppress = queryHints
-                .OfType<UseHintList>()
-                .Where(hint => hint.Hints.Any(s => s.Value.Equals("SUPPRESS_CALLBACK_REGISTRATION_EXPANDER_JOB", StringComparison.OrdinalIgnoreCase)))
-                .Any();
-
-            return suppress;
         }
 
         private bool GetContinueOnError(NodeCompilationContext context, IList<OptimizerHint> queryHints)
@@ -682,7 +597,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                                     request = requestGenerator(entity);
                                 }
 
-                                AddBypassParameters(request);
+                                this.AddBypassParameters(request);
 
                                 if (threadLocalState.NextBatchSize == 1)
                                 {
@@ -821,24 +736,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             recordsAffected = _successCount;
             message = $"({_successCount:N0} {GetDisplayName(_successCount, meta)} {operationNames.CompletedLowercase})";
             context.ParameterValues["@@ROWCOUNT"] = (SqlInt32)_successCount;
-        }
-
-        protected void AddBypassParameters(OrganizationRequest request)
-        {
-            if (BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomSync ||
-                BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomAsync)
-            {
-                request.Parameters["BypassBusinessLogicExecution"] = BypassBusinessLogicExecution.ToString();
-            }
-            else if (BypassBusinessLogicExecution == (BypassBusinessLogicExecution.CustomSync | BypassBusinessLogicExecution.CustomAsync))
-            {
-                request.Parameters["BypassBusinessLogicExecution"] = "CustomSync,CustomAsync";
-            }
-
-            if (BypassBusinessLogicExecutionStepIds?.Length > 0)
-            {
-                request.Parameters["BypassBusinessLogicExecutionStepIds"] = String.Join(",", BypassBusinessLogicExecutionStepIds);
-            }
         }
 
         protected void ExecuteTableOperation(NodeExecutionContext context, List<Entity> entities, DataTable dataTable, Func<Entity, bool> tableAction, OperationNames operationNames, out int recordsAffected, out string message)
@@ -1243,13 +1140,5 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         }
 
         public abstract object Clone();
-    }
-
-    [Flags]
-    public enum BypassBusinessLogicExecution
-    {
-        None = 0,
-        CustomSync = 1,
-        CustomAsync = 2
     }
 }
