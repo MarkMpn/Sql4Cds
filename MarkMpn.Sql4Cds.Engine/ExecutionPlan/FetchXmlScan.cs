@@ -180,9 +180,25 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// Indicates if custom plugins should be skipped
         /// </summary>
         [Category("FetchXML Scan")]
-        [DisplayName("Bypass Plugin Execution")]
+        [DisplayName("Bypass Business Logic Execution")]
         [Description("Indicates if custom plugins should be skipped")]
-        public bool BypassCustomPluginExecution { get; set; }
+        public BypassBusinessLogicExecution BypassBusinessLogicExecution { get; set; }
+
+        /// <summary>
+        /// Gets or sets the identifiers of business logic execution steps to bypass.
+        /// </summary>
+        [Category("FetchXML Scan")]
+        [DisplayName("Bypass Business Logic Execution Step Ids")]
+        [Description("The identifiers of business logic execution steps to bypass.")]
+        public Guid[] BypassBusinessLogicExecutionStepIds { get; set; }
+
+        /// <summary>
+        /// Indicates if Power Automate flows should be skipped
+        /// </summary>
+        [Category("FetchXML Scan")]
+        [DisplayName("Suppress Callback Registration Expander Job")]
+        [Description("Indicates if Power Automate flows should be skipped")]
+        public bool SuppressCallbackRegistrationExpanderJob { get; set; }
 
         /// <summary>
         /// A list of table aliases that should be excluded from the schema
@@ -358,8 +374,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
             }
 
-            if (BypassCustomPluginExecution)
-                req.Parameters["BypassCustomPluginExecution"] = true;
+            AddBypassParameters(req);
 
             EntityCollection res;
 
@@ -442,6 +457,24 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 if (pagingFilter != null)
                     Entity.Items = Entity.Items.Except(new[] { pagingFilter }).ToArray();
+            }
+        }
+
+        protected void AddBypassParameters(OrganizationRequest request)
+        {
+            if (BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomSync ||
+                BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomAsync)
+            {
+                request.Parameters["BypassBusinessLogicExecution"] = BypassBusinessLogicExecution.ToString();
+            }
+            else if (BypassBusinessLogicExecution == (BypassBusinessLogicExecution.CustomSync | BypassBusinessLogicExecution.CustomAsync))
+            {
+                request.Parameters["BypassBusinessLogicExecution"] = "CustomSync,CustomAsync";
+            }
+
+            if (BypassBusinessLogicExecutionStepIds?.Length > 0)
+            {
+                request.Parameters["BypassBusinessLogicExecutionStepIds"] = String.Join(",", BypassBusinessLogicExecutionStepIds);
             }
         }
 
@@ -1661,7 +1694,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             {
                 ConvertQueryHints(hints);
                 ApplyPageSizeHint(hints);
-                BypassCustomPluginExecution = GetBypassPluginExecution(context, hints);
+                BypassBusinessLogicExecution = GetBypassBusinessLogicExecution(context, hints);
+                BypassBusinessLogicExecutionStepIds = GetBypassBusinessLogicExecutionStepIds(context, hints);
+                SuppressCallbackRegistrationExpanderJob = GetSuppressCallbackRegistrationExpanderJob(context, hints);
             }
 
             // Move partitionid filter to partitionId parameter
@@ -1864,17 +1899,87 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             FetchXml.count = pageSize.ToString(CultureInfo.InvariantCulture);
         }
 
-        private bool GetBypassPluginExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
+        private BypassBusinessLogicExecution GetBypassBusinessLogicExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
         {
             if (queryHints == null)
-                return context.Options.BypassCustomPlugins;
+                return context.Options.BypassCustomPlugins ? BypassBusinessLogicExecution.CustomSync : BypassBusinessLogicExecution.None;
 
-            var bypassPluginExecution = queryHints
+            var hints = new[]
+            {
+                "BYPASS_CUSTOM_PLUGIN_EXECUTION",
+                "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC",
+                "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC",
+            };
+
+            var bypassBusinessLogicExecution = queryHints
                 .OfType<UseHintList>()
-                .Where(hint => hint.Hints.Any(s => s.Value.Equals("BYPASS_CUSTOM_PLUGIN_EXECUTION", StringComparison.OrdinalIgnoreCase)))
+                .SelectMany(hint => hint.Hints)
+                .Where(hint => hints.Contains(hint.Value, StringComparer.OrdinalIgnoreCase))
+                .ToArray();
+
+            if (bypassBusinessLogicExecution.Length == 0)
+                return context.Options.BypassCustomPlugins ? BypassBusinessLogicExecution.CustomSync : BypassBusinessLogicExecution.None;
+
+            var bypass = BypassBusinessLogicExecution.None;
+
+            foreach (var hint in bypassBusinessLogicExecution)
+            {
+                switch (hint.Value.ToUpperInvariant())
+                {
+                    case "BYPASS_CUSTOM_PLUGIN_EXECUTION":
+                        bypass |= BypassBusinessLogicExecution.CustomSync;
+                        break;
+                    case "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC":
+                        bypass |= BypassBusinessLogicExecution.CustomSync;
+                        break;
+                    case "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC":
+                        bypass |= BypassBusinessLogicExecution.CustomAsync;
+                        break;
+                    default:
+                        throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(bypassBusinessLogicExecution[0]));
+                }
+            }
+
+            return bypass;
+        }
+
+        private Guid[] GetBypassBusinessLogicExecutionStepIds(NodeCompilationContext context, IList<OptimizerHint> queryHints)
+        {
+            if (queryHints == null)
+                return Array.Empty<Guid>();
+
+            const string hintPrefix = "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID_";
+
+            var stepIds = queryHints
+                .OfType<UseHintList>()
+                .SelectMany(hint => hint.Hints)
+                .Where(hint => hint.Value.StartsWith(hintPrefix, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            var stepGuids = new List<Guid>();
+
+            foreach (var hint in stepIds)
+            {
+                if (!Guid.TryParse(hint.Value.Substring(hintPrefix.Length), out var stepId))
+                    throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(hint)) { Suggestion = "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID requires a valid GUID value" };
+
+                stepGuids.Add(stepId);
+            }
+
+            return stepGuids.ToArray();
+        }
+
+        private bool GetSuppressCallbackRegistrationExpanderJob(NodeCompilationContext context, IList<OptimizerHint> queryHints)
+        {
+            if (queryHints == null)
+                return false;
+
+            var suppress = queryHints
+                .OfType<UseHintList>()
+                .Where(hint => hint.Hints.Any(s => s.Value.Equals("SUPPRESS_CALLBACK_REGISTRATION_EXPANDER_JOB", StringComparison.OrdinalIgnoreCase)))
                 .Any();
 
-            return bypassPluginExecution || context.Options.BypassCustomPlugins;
+            return suppress;
         }
 
         private void NormalizeFilters(NodeCompilationContext context)
@@ -2950,7 +3055,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 _pagingFields = _pagingFields,
                 PartitionId = PartitionId,
                 PartitionIdVariable = PartitionIdVariable,
-                BypassCustomPluginExecution = BypassCustomPluginExecution,
+                BypassBusinessLogicExecution = BypassBusinessLogicExecution,
+                BypassBusinessLogicExecutionStepIds = BypassBusinessLogicExecutionStepIds,
+                SuppressCallbackRegistrationExpanderJob = SuppressCallbackRegistrationExpanderJob,
                 _lookupFieldsWithVirtualNameField = _lookupFieldsWithVirtualNameField,
                 _lookupFieldsWithVirtualTypeField = _lookupFieldsWithVirtualTypeField,
             };
