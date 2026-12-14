@@ -47,7 +47,13 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         public override int BatchSize { get; set; }
 
         [Category("Delete")]
-        public override bool BypassCustomPluginExecution { get; set; }
+        public override BypassBusinessLogicExecution BypassBusinessLogicExecution { get; set; }
+
+        [Category("Delete")]
+        public override Guid[] BypassBusinessLogicExecutionStepIds { get; set; }
+
+        [Category("Delete")]
+        public override bool SuppressCallbackRegistrationExpanderJob { get; set; }
 
         [Category("Delete")]
         public override bool ContinueOnError { get; set; }
@@ -115,8 +121,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 // Check again that the update is allowed. Don't count any UI interaction in the execution time
                 var confirmArgs = dataTable != null
-                    ? new ConfirmDmlStatementEventArgs(entities.Count, dataTable, BypassCustomPluginExecution)
-                    : new ConfirmDmlStatementEventArgs(entities.Count, meta, BypassCustomPluginExecution, dataSource);
+                    ? new ConfirmDmlStatementEventArgs(entities.Count, dataTable, BypassesBusinessLogic, BypassBusinessLogicDescription)
+                    : new ConfirmDmlStatementEventArgs(entities.Count, meta, BypassesBusinessLogic, BypassBusinessLogicDescription, dataSource);
                 if (context.Options.CancellationToken.IsCancellationRequested)
                     confirmArgs.Cancel = true;
                 context.Options.ConfirmDelete(confirmArgs);
@@ -293,8 +299,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     ["Targets"] = entities
                 };
 
-                if (BypassCustomPluginExecution)
-                    deleteMultiple["BypassCustomPluginExecution"] = true;
+                AddBypassParameters(deleteMultiple);
 
                 try
                 {
@@ -383,7 +388,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             var clone = new DeleteNode
             {
                 BatchSize = BatchSize,
-                BypassCustomPluginExecution = BypassCustomPluginExecution,
+                BypassBusinessLogicExecution = BypassBusinessLogicExecution,
+                BypassBusinessLogicExecutionStepIds = BypassBusinessLogicExecutionStepIds,
+                SuppressCallbackRegistrationExpanderJob = SuppressCallbackRegistrationExpanderJob,
                 ContinueOnError = ContinueOnError,
                 DataSource = DataSource,
                 Index = Index,
