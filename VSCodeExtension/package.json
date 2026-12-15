@@ -308,14 +308,14 @@
         {
           "id": "sql4cds",
           "title": "SQL 4 CDS",
-          "icon": "images/extension-icon.svg"
+          "icon": "images/extension-icon-bw.svg"
         }
       ],
       "panel": [
         {
           "id": "sql4cdsQueryResults",
           "title": "SQL 4 CDS Results",
-          "icon": "images/extension-icon.svg"
+          "icon": "images/extension-icon-bw.svg"
         }
       ]
     },
