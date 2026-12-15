@@ -22,6 +22,7 @@ body {
 }
 body.vscode-dark, body.vscode-high-contrast { color-scheme: dark; }
 body.vscode-light, body.vscode-high-contrast-light { color-scheme: light; }
+.query-results { min-width: 0; }
 .plan-view { display: flex; flex: 1; min-height: 0; }
 .plan-view[hidden] { display: none; }
 .plan-properties {

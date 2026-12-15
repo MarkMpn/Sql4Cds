@@ -272,6 +272,15 @@ test("Messages pane shows only server messages without a client-generated summar
   } finally { ui.close(); }
 });
 
+test("results container can shrink to the webview width", () => {
+  const dom = new JSDOM(`<!doctype html><html><head><style>${resultsCss}</style></head>
+    <body><div class="query-results"></div></body></html>`);
+  try {
+    const container = dom.window.document.querySelector(".query-results")!;
+    assert.equal(dom.window.getComputedStyle(container).minWidth, "0");
+  } finally { dom.window.close(); }
+});
+
 test("Messages pane numbers each server message when enabled (visually only), but not the truncation summary", () => {
   const dom = new JSDOM(`<!doctype html><html><head><style>${resultsCss}</style></head>
     <body>
