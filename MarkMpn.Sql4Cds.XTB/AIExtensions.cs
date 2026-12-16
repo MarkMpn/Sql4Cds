@@ -110,7 +110,7 @@ namespace MarkMpn.Sql4Cds.XTB
         private Dictionary<string, ColumnListResult> GetColumnsInTable([Description("The name of the table, e.g. 'account'")] string table_name)
         {
             var dataSource = _control.DataSources[_control.Connection.ConnectionName];
-            dataSource.Metadata.TryGetValue(table_name, out var metadata);
+            dataSource.Metadata.TryGetEntity(table_name, out var metadata);
 
             if (metadata == null)
                 throw new CopilotException($"The table '{table_name}' does not exist in this environment");
@@ -134,10 +134,10 @@ namespace MarkMpn.Sql4Cds.XTB
         {
             var dataSource = _control.DataSources[_control.Connection.ConnectionName];
 
-            if (!dataSource.Metadata.TryGetValue(table1, out var t1))
+            if (!dataSource.Metadata.TryGetEntity(table1, out var t1))
                 throw new CopilotException($"The table '{table1}' does not exist in this environment");
 
-            if (!dataSource.Metadata.TryGetValue(table2, out var t2))
+            if (!dataSource.Metadata.TryGetEntity(table2, out var t2))
                 throw new CopilotException($"The table '{table2}' does not exist in this environment");
 
             // Build the graph of relationships between each entity

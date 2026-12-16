@@ -216,7 +216,7 @@ FROM   account AS a
             StringAssert.Contains(ex.Message, "Line 1");
         }
 
-        private static void SetDisplayName(Microsoft.Xrm.Sdk.Metadata.EntityMetadata entity, string entityDisplayName, string attributeName, string attributeDisplayName)
+        private static void SetDisplayName(EntityMetadataInfo entity, string entityDisplayName, string attributeName, string attributeDisplayName)
         {
             entity.DisplayName = new Microsoft.Xrm.Sdk.Label(entityDisplayName, 1033);
             entity.DisplayName.UserLocalizedLabel = entity.DisplayName.LocalizedLabels[0];

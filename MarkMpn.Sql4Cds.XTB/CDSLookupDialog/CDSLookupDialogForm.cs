@@ -124,7 +124,7 @@ namespace xrmtb.XrmToolBox.Controls.Controls
             {
                 cmbEntity.Items.AddRange(logicalNames
                     .Where(l => !string.IsNullOrWhiteSpace(l))
-                    .Select(l => { metadata.TryGetValue(l, out var entityMetadata); return entityMetadata; })
+                    .Select(l => { metadata.TryGetEntity(l, out var entityMetadata); return entityMetadata; })
                     .Where(m => m != null)
                     .Select(m => new EntityMetadataProxy(m))
                     .ToArray());

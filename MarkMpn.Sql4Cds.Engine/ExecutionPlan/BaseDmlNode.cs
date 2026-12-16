@@ -346,7 +346,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             var dataSource = context.Session.DataSources[DataSource];
             var dataTable = context.Session.TempDb.Tables[logicalName];
             var targetMetadata = dataTable == null ? dataSource.Metadata[logicalName] : null;
-            var keyAttributes = EntityReader.GetPrimaryKeyFields(targetMetadata, dataTable, out _);
+            var targetRelationships = targetMetadata != null ? dataSource.Metadata.Relationships[targetMetadata.LogicalName] : null;
+            var keyAttributes = EntityReader.GetPrimaryKeyFields(targetMetadata, targetRelationships, dataTable, out _);
 
             var requiredColumns = accessors.SelectMany(a => a.SourceAttributes).Distinct().ToArray();
 
@@ -437,7 +438,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// <param name="recordsAffected">The number of records affected by the operation</param>
         /// <param name="message">A human-readable message to show the number of records affected</param>
         /// <param name="responseHandler">An optional parameter to handle the response messages from the server</param>
-        protected void ExecuteDmlOperation(DataSource dataSource, IQueryExecutionOptions options, List<Entity> entities, EntityMetadata meta, Func<Entity,OrganizationRequest> requestGenerator, OperationNames operationNames, NodeExecutionContext context, out int recordsAffected, out string message, Action<OrganizationResponse> responseHandler = null)
+        protected void ExecuteDmlOperation(DataSource dataSource, IQueryExecutionOptions options, List<Entity> entities, EntityMetadataInfo meta, Func<Entity,OrganizationRequest> requestGenerator, OperationNames operationNames, NodeExecutionContext context, out int recordsAffected, out string message, Action<OrganizationResponse> responseHandler = null)
         {
             _entityCount = entities.Count;
             _inProgressCount = 0;
@@ -853,7 +854,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             public int StatusCode { get; set; }
         }
 
-        private async Task<bool> ExecuteSingleRequest(OrganizationRequest req, OperationNames operationNames, EntityMetadata meta, IQueryExecutionOptions options, DataSource dataSource, IOrganizationService org, NodeExecutionContext context, Action<OrganizationResponse> responseHandler, ParallelThreadState threadState, ParallelLoopState loopState)
+        private async Task<bool> ExecuteSingleRequest(OrganizationRequest req, OperationNames operationNames, EntityMetadataInfo meta, IQueryExecutionOptions options, DataSource dataSource, IOrganizationService org, NodeExecutionContext context, Action<OrganizationResponse> responseHandler, ParallelThreadState threadState, ParallelLoopState loopState)
         {
             Interlocked.Increment(ref _inProgressCount);
 
@@ -927,7 +928,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return true;
         }
 
-        private void ShowProgress(IQueryExecutionOptions options, OperationNames operationNames, EntityMetadata meta, DataTable dataTable)
+        private void ShowProgress(IQueryExecutionOptions options, OperationNames operationNames, EntityMetadataInfo meta, DataTable dataTable)
         {
             var progress = (double)_inProgressCount / _entityCount;
             var threadCountMessage = _threadCount < 2 ? "" : $" ({_threadCount:N0} threads)";
@@ -952,7 +953,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 options.Progress(progress, $"{operationName} {displayName} {_successCount + _errorCount + 1:N0} - {_inProgressCount:N0} of {_entityCount:N0}{threadCountMessage}...");
         }
 
-        private async Task<bool> ProcessBatch(ExecuteMultipleRequest req, OperationNames operationNames, EntityMetadata meta, IQueryExecutionOptions options, DataSource dataSource, IOrganizationService org, NodeExecutionContext context, Action<OrganizationResponse> responseHandler, ParallelThreadState threadState, ParallelLoopState loopState)
+        private async Task<bool> ProcessBatch(ExecuteMultipleRequest req, OperationNames operationNames, EntityMetadataInfo meta, IQueryExecutionOptions options, DataSource dataSource, IOrganizationService org, NodeExecutionContext context, Action<OrganizationResponse> responseHandler, ParallelThreadState threadState, ParallelLoopState loopState)
         {
             Interlocked.Add(ref _inProgressCount, req.Requests.Count);
 
@@ -1085,7 +1086,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return true;
         }
 
-        protected virtual ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
+        protected virtual ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadataInfo meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             return (ExecuteMultipleResponse)dataSource.Execute(org, req, options);
         }

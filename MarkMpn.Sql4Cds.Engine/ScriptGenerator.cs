@@ -18,7 +18,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// Generates a table SELECT template, optionally limited to a number of rows.
         /// </summary>
-        public static string GenerateSelectQuery(string schema, EntityMetadata metadata, int? top, DataSource dataSource, ColumnOrdering columnOrdering)
+        public static string GenerateSelectQuery(string schema, EntityMetadataInfo   metadata, int? top, DataSource dataSource, ColumnOrdering columnOrdering)
         {
             var attrs = metadata.Attributes.Where(attribute => attribute.IsValidForRead != false && attribute.AttributeOf == null);
             var sortedAttrs = columnOrdering == ColumnOrdering.Strict
@@ -70,7 +70,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// Generates an INSERT template for createable columns with typed value placeholders.
         /// </summary>
-        public static string GenerateInsertQuery(string schema, EntityMetadata metadata, DataSource dataSource, ColumnOrdering columnOrdering)
+        public static string GenerateInsertQuery(string schema, EntityMetadataInfo metadata, DataSource dataSource, ColumnOrdering columnOrdering)
         {
             var columns = GetWriteColumns(metadata, dataSource, columnOrdering, create: true);
             var insert = new InsertStatement
@@ -95,7 +95,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// Generates an UPDATE template for updateable columns with typed value placeholders.
         /// </summary>
-        public static string GenerateUpdateQuery(string schema, EntityMetadata metadata, DataSource dataSource, ColumnOrdering columnOrdering)
+        public static string GenerateUpdateQuery(string schema, EntityMetadataInfo metadata, DataSource dataSource, ColumnOrdering columnOrdering)
         {
             var update = new UpdateStatement
             {
@@ -111,7 +111,7 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         private static IEnumerable<(string Name, DataTypeReference Type)> GetWriteColumns(
-            EntityMetadata metadata,
+            EntityMetadataInfo metadata,
             DataSource dataSource,
             ColumnOrdering columnOrdering,
             bool create)
@@ -203,7 +203,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <param name="recordDataSource">The name of the instance the record belongs to</param>
         /// <param name="metadata">The metadata of the table the record belongs to</param>
         /// <param name="id">The unique identifier of the record</param>
-        public static string GenerateRecordSelectQuery(string currentDataSource, string recordDataSource, EntityMetadata metadata, Guid id)
+        public static string GenerateRecordSelectQuery(string currentDataSource, string recordDataSource, EntityMetadataInfo metadata, Guid id)
         {
             var table = Autocomplete.SqlAutocompleteItem.EscapeIdentifier(metadata.LogicalName);
 

@@ -235,8 +235,11 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     return this;
             }
 
-            var metadata = context.Session.DataSources[anchorFetchXml.DataSource].Metadata[anchorFetchXml.Entity.name];
-            var hierarchicalRelationship = metadata.OneToManyRelationships.SingleOrDefault(r => r.IsHierarchical == true);
+            var dataSource = context.Session.DataSources[anchorFetchXml.DataSource];
+            var metadata = dataSource.Metadata[anchorFetchXml.Entity.name];
+            var relationships = dataSource.Metadata.Relationships[anchorFetchXml.Entity.name];
+
+            var hierarchicalRelationship = relationships.OneToManyRelationships.SingleOrDefault(r => r.IsHierarchical == true);
 
             if (hierarchicalRelationship == null ||
                 hierarchicalRelationship.ReferencingEntity != hierarchicalRelationship.ReferencedEntity)
@@ -392,7 +395,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return GetFilter(anchorFetchXml, hierarchicalRelationship.ReferencingAttribute);
         }
 
-        private condition GetPrimaryKeyFilter(FetchXmlScan anchorFetchXml, EntityMetadata metadata)
+        private condition GetPrimaryKeyFilter(FetchXmlScan anchorFetchXml, EntityMetadataInfo metadata)
         {
             return GetFilter(anchorFetchXml, metadata.PrimaryIdAttribute);
         }

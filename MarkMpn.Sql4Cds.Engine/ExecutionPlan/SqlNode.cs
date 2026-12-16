@@ -387,7 +387,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
         }
 
-        private bool TryGetDmlSchema(DataSource dataSource, EntityMetadata metadata, QuerySpecification querySpec, ExpressionCompilationContext context, out Dictionary<string, ScalarExpression> literalValues)
+        private bool TryGetDmlSchema(DataSource dataSource, EntityMetadataInfo metadata, QuerySpecification querySpec, ExpressionCompilationContext context, out Dictionary<string, ScalarExpression> literalValues)
         {
             literalValues = new Dictionary<string, ScalarExpression>(StringComparer.OrdinalIgnoreCase);
 

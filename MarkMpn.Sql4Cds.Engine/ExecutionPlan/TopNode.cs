@@ -194,7 +194,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (!context.Session.DataSources.TryGetValue(fetchXml.DataSource, out var dataSource))
                 return false;
 
-            if (!dataSource.Metadata.TryGetValue(fetchXml.Entity.name, out var metadata))
+            if (!dataSource.Metadata.TryGetEntity(fetchXml.Entity.name, out var metadata))
                 return false;
 
             if (metadata.DataProviderId == null || metadata.DataProviderId == DataProviders.ElasticDataProvider)

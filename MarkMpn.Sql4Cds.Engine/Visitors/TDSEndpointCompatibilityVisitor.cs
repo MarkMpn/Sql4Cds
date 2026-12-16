@@ -201,7 +201,7 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
             return true;
         }
 
-        private EntityMetadata TryGetEntity(string logicalname)
+        private EntityMetadataInfo TryGetEntity(string logicalname)
         {
             if (!IsCompatible)
                 return null;

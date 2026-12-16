@@ -18,6 +18,7 @@ namespace MarkMpn.Sql4Cds.XTB
     {
         private readonly ConnectionDetail _connection;
         private readonly AttributeMetadataCache _innerCache;
+        private readonly IRelationshipMetadataCache _relationships;
         private MetadataCache _lastCache;
         private IDictionary<string, EntityMetadata> _entitiesByName;
         private IDictionary<int, EntityMetadata> _entitiesByOtc;
@@ -29,10 +30,45 @@ namespace MarkMpn.Sql4Cds.XTB
         {
             _connection = connection;
             _innerCache = new AttributeMetadataCache(org);
+            _relationships = new RelationshipMetadataCache(this);
+        }
+
+        private sealed class RelationshipMetadataCache : IRelationshipMetadataCache
+        {
+            private readonly SharedMetadataCache _owner;
+
+            public RelationshipMetadataCache(SharedMetadataCache owner)
+            {
+                _owner = owner;
+            }
+
+            public EntityRelationshipMetadataInfo this[string logicalName]
+            {
+                get
+                {
+                    if (!_owner.CacheReady)
+                        return _owner._innerCache.Relationships[logicalName];
+
+                    _owner.LoadCache();
+
+                    if (!_owner._entitiesByName.TryGetValue(logicalName, out var entityMetadata))
+                        throw new FaultException($"Unknown table {logicalName}");
+
+                    return EntityRelationshipMetadataInfo.FromEntityMetadata(entityMetadata);
+                }
+            }
+
+            public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
+            {
+                return _owner.TryGetRelationships(logicalName, out metadata);
+            }
         }
 
         /// <inheritdoc />
-        public EntityMetadata this[string name]
+        public IRelationshipMetadataCache Relationships => _relationships;
+
+        /// <inheritdoc />
+        public EntityMetadataInfo this[string name]
         {
             get
             {
@@ -44,12 +80,12 @@ namespace MarkMpn.Sql4Cds.XTB
                 if (!_entitiesByName.TryGetValue(name, out var meta))
                     throw new FaultException($"Unknown table {name}");
 
-                return meta;
+                return EntityMetadataInfo.FromEntityMetadata(meta);
             }
         }
 
         /// <inheritdoc />
-        public EntityMetadata this[int otc]
+        public EntityTypeMetadataInfo this[int otc]
         {
             get
             {
@@ -61,30 +97,44 @@ namespace MarkMpn.Sql4Cds.XTB
                 if (!_entitiesByOtc.TryGetValue(otc, out var meta))
                     throw new FaultException($"Unknown table {otc}");
 
-                return meta;
+                return EntityTypeMetadataInfo.FromEntityMetadata(meta);
             }
         }
 
         /// <inheritdoc />
-        public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata)
+        public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
         {
             if (!CacheReady)
-                return _innerCache.TryGetMinimalData(logicalName, out metadata);
+                return _innerCache.TryGetEntity(logicalName, out metadata);
 
             LoadCache();
 
-            return _entitiesByName.TryGetValue(logicalName, out metadata);
+            if (_entitiesByName.TryGetValue(logicalName, out var entityMetadata))
+            {
+                metadata = EntityMetadataInfo.FromEntityMetadata(entityMetadata);
+                return true;
+            }
+
+            metadata = null;
+            return false;
         }
 
         /// <inheritdoc />
-        public bool TryGetValue(string logicalName, out EntityMetadata metadata)
+        public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
         {
             if (!CacheReady)
-                return _innerCache.TryGetValue(logicalName, out metadata);
+                return _innerCache.TryGetRelationships(logicalName, out metadata);
 
             LoadCache();
 
-            return _entitiesByName.TryGetValue(logicalName, out metadata);
+            if (_entitiesByName.TryGetValue(logicalName, out var entityMetadata))
+            {
+                metadata = EntityRelationshipMetadataInfo.FromEntityMetadata(entityMetadata);
+                return true;
+            }
+
+            metadata = null;
+            return false;
         }
 
         /// <inheritdoc />
@@ -128,14 +178,14 @@ namespace MarkMpn.Sql4Cds.XTB
             remove { _innerCache.MetadataLoading -= value; }
         }
 
-        public IEnumerable<EntityMetadata> GetAllEntities()
+        public IEnumerable<EntityMetadataInfo> GetAllEntities()
         {
             if (!CacheReady)
                 return _innerCache.GetAllEntities();
 
             LoadCache();
 
-            return _entitiesByName.Values;
+            return _entitiesByName.Values.Select(e => EntityMetadataInfo.FromEntityMetadata(e));
         }
 
         public string[] TryGetRecycleBinEntities() => _innerCache.TryGetRecycleBinEntities();

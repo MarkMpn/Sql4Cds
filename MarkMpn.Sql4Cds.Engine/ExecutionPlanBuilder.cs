@@ -1750,7 +1750,7 @@ namespace MarkMpn.Sql4Cds.Engine
             }
             else
             {
-                EntityMetadata metadata;
+                EntityMetadataInfo metadata;
 
                 try
                 {
@@ -1880,7 +1880,7 @@ namespace MarkMpn.Sql4Cds.Engine
             var targetDatabase = target.SchemaObject.DatabaseIdentifier?.Value;
             var targetAlias = deleteTarget.TargetAliasName ?? deleteTarget.TargetSubquery?.Alias.Value ?? deleteTarget.TargetCTE?.ExpressionName.Value ?? targetLogicalName;
 
-            EntityMetadata targetMetadata = null;
+            EntityMetadataInfo targetMetadata = null;
             DataTable targetTable = null;
 
             if (targetDatabase == null && targetSchema == null && targetLogicalName.StartsWith("#"))
@@ -1905,7 +1905,8 @@ namespace MarkMpn.Sql4Cds.Engine
                 }
             }
 
-            var primaryKeyFields = EntityReader.GetPrimaryKeyFields(targetMetadata, targetTable, out _);
+            var targetRelationships = targetMetadata != null ? dataSource.Metadata.Relationships[targetMetadata.LogicalName] : null;
+            var primaryKeyFields = EntityReader.GetPrimaryKeyFields(targetMetadata, targetRelationships, targetTable, out _);
             var columnMappings = primaryKeyFields.ToDictionary(f => f);
 
             if (targetLogicalName == "principalobjectaccess")
@@ -2346,7 +2347,7 @@ namespace MarkMpn.Sql4Cds.Engine
             var targetAlias = updateTarget.TargetAliasName ?? updateTarget.TargetSubquery?.Alias.Value ?? updateTarget.TargetCTE?.ExpressionName.Value ?? targetLogicalName;
 
             DataTable dataTable = null;
-            EntityMetadata targetMetadata = null;
+            EntityMetadataInfo targetMetadata = null;
 
             if (targetDatabase == null && targetSchema == null && targetLogicalName.StartsWith("#"))
             {
@@ -2375,7 +2376,8 @@ namespace MarkMpn.Sql4Cds.Engine
             var existingValueMappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var existingAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var primaryKeyFields = EntityReader.GetPrimaryKeyFields(targetMetadata, dataTable, out var isIntersect);
+            var targetRelationships = targetMetadata != null ? dataSource.Metadata.Relationships[targetMetadata.LogicalName] : null;
+            var primaryKeyFields = EntityReader.GetPrimaryKeyFields(targetMetadata, targetRelationships, dataTable, out var isIntersect);
 
             if (updateTarget.TargetSubquery != null)
             {
@@ -5415,7 +5417,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 }
 
                 // Validate the entity name
-                EntityMetadata meta;
+                EntityMetadataInfo meta;
 
                 try
                 {

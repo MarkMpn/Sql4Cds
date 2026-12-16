@@ -293,7 +293,7 @@ namespace MarkMpn.Sql4Cds.XTB
             var dataSource = _dataSources[connection.ConnectionName];
             
             if (metadata.Attributes == null)
-                metadata = _dataSources[GetService(parent).ConnectionName].Metadata[logicalName];
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes)).SetValue(metadata, dataSource.Metadata[logicalName].Attributes?.ToArray());
 
             return metadata.Attributes
                 .Where(a => a.AttributeOf == null)

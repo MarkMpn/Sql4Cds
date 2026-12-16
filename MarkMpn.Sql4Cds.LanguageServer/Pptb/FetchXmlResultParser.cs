@@ -50,7 +50,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
 
         public string RootEntity => _rootEntity;
 
-        public FetchXmlResultParser(EntityMetadata entity, IAttributeMetadataCache metadata)
+        public FetchXmlResultParser(EntityMetadataInfo entity, IAttributeMetadataCache metadata)
         {
             _metadata = metadata;
             _rootEntity = entity.LogicalName;
@@ -224,7 +224,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             return entity;
         }
 
-        private void ParseActivityParties(Entity entity, JToken token, EntityMetadata info, string prefix)
+        private void ParseActivityParties(Entity entity, JToken token, EntityMetadataInfo info, string prefix)
         {
             var parties = token.Type == JTokenType.Null ? null : ParsePartyList(token);
             if (parties == null)
@@ -266,7 +266,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             }
         }
 
-        private EntityMetadata TryGetEntity(string logicalName)
+        private EntityMetadataInfo TryGetEntity(string logicalName)
         {
             try
             {

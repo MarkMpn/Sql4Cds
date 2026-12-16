@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <MSBuildAllProjects Condition="'$(MSBuildVersion)' == '' Or '$(MSBuildVersion)' &lt; '16.0'">$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
@@ -13,6 +13,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)FetchXml.Extensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScriptDom.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AttributeMetadataCache.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)EntityMetadataInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DisconnectedException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FetchXml.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FetchXml2Sql.cs" />

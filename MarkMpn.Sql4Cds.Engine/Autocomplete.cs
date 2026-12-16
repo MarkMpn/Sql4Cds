@@ -294,7 +294,7 @@ namespace MarkMpn.Sql4Cds.Engine
                         foreach (var table in tables.Values)
                         {
                             if (TryParseTableName(table, out var instanceName, out _, out var tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.GetAllEntities().Any(e => e.LogicalName.Equals(tableName, StringComparison.OrdinalIgnoreCase) && e.DataProviderId != MetaMetadataCache.ProviderId))
-                                instance.Metadata.TryGetMinimalData(tableName, out _);
+                                instance.Metadata.TryGetEntity(tableName, out _);
                         }
                     }
 
@@ -358,7 +358,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
                             foreach (var table in tables)
                             {
-                                if (TryParseTableName(table.Value, out var instanceName, out var schemaName, out var tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.TryGetMinimalData((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
+                                if (TryParseTableName(table.Value, out var instanceName, out var schemaName, out var tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.Relationships.TryGetRelationships((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
                                 {
                                     if (metadata.OneToManyRelationships != null)
                                         joinSuggestions.AddRange(metadata.OneToManyRelationships.Select(rel => new JoinAutocompleteItem(rel, $"{(instanceName == _primaryDataSource ? "" : SqlAutocompleteItem.EscapeIdentifier(instance.Name) + "." + (schemaName == "dbo" ? "dbo." : ""))}{rel.ReferencingEntity}{GetUniqueTableAlias(rel.ReferencingEntity, tables)} ON {table.Key}.{rel.ReferencedAttribute} = {GetUniqueTableName(rel.ReferencingEntity, tables)}.{rel.ReferencingAttribute}", true, instance.Metadata, currentLength)));
@@ -377,7 +377,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
                         if (prevWord.Equals("on", StringComparison.OrdinalIgnoreCase) && tables.TryGetValue(prevPrevWord, out var joinTableName))
                         {
-                            if (TryParseTableName(joinTableName, out var instanceName, out var schemaName, out joinTableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.TryGetMinimalData((schemaName == "metadata" ? "metadata." : "") + joinTableName, out var newTableMetadata))
+                            if (TryParseTableName(joinTableName, out var instanceName, out var schemaName, out joinTableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.Relationships.TryGetRelationships((schemaName == "metadata" ? "metadata." : "") + joinTableName, out var newTableMetadata))
                             {
                                 // Suggest known relationships from the other entities in the FROM clause, followed by the normal list of attributes
                                 additionalSuggestions = new List<SqlAutocompleteItem>();
@@ -434,7 +434,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
                             if (tables.TryGetValue(targetTable, out var tableName))
                             {
-                                if (TryParseTableName(tableName, out var instanceName, out _, out tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.TryGetMinimalData(tableName, out var metadata))
+                                if (TryParseTableName(tableName, out var instanceName, out _, out tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.TryGetEntity(tableName, out var metadata))
                                 {
                                     var attributes = metadata.Attributes.Where(a => IsUpdateable(a, instance));
 
@@ -471,7 +471,7 @@ namespace MarkMpn.Sql4Cds.Engine
                                     else
                                     {
                                         // Table
-                                        if (instance.Metadata.TryGetMinimalData((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
+                                        if (instance.Metadata.TryGetEntity((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
                                             return FilterList(metadata.Attributes.Where(a => a.IsValidForRead != false && a.AttributeOf == null).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, false, instance)).OrderBy(a => a), currentWord);
                                     }
                                 }
@@ -485,7 +485,7 @@ namespace MarkMpn.Sql4Cds.Engine
                         {
                             var tableName = tables.Single().Value;
 
-                            if (TryParseTableName(tableName, out var instanceName, out _, out tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.TryGetMinimalData(tableName, out var metadata))
+                            if (TryParseTableName(tableName, out var instanceName, out _, out tableName) && _dataSources.TryGetValue(instanceName, out var instance) && instance.Metadata.TryGetEntity(tableName, out var metadata))
                             {
                                 Func<AttributeMetadata, bool> attributeFilter;
 
@@ -495,8 +495,15 @@ namespace MarkMpn.Sql4Cds.Engine
                                 }
                                 else if (metadata.IsIntersect == true)
                                 {
-                                    var relationship = metadata.ManyToManyRelationships.Single();
-                                    attributeFilter = a => a.LogicalName == relationship.Entity1IntersectAttribute || a.LogicalName == relationship.Entity2IntersectAttribute;
+                                    if (instance.Metadata.Relationships.TryGetRelationships(tableName, out var relationshipMetadata))
+                                    {
+                                        var relationship = relationshipMetadata.ManyToManyRelationships.Single();
+                                        attributeFilter = a => a.LogicalName == relationship.Entity1IntersectAttribute || a.LogicalName == relationship.Entity2IntersectAttribute;
+                                    }
+                                    else
+                                    {
+                                        attributeFilter = a => false;
+                                    }
                                 }
                                 else if (metadata.LogicalName == "principalobjectaccess")
                                 {
@@ -576,7 +583,7 @@ namespace MarkMpn.Sql4Cds.Engine
                                         if (entity != null)
                                             items.Add(new EntityAutocompleteItem(entity, table.Key, instance.Metadata, currentLength));
 
-                                        if (instance.Metadata.TryGetMinimalData((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
+                                        if (instance.Metadata.TryGetEntity((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
                                             attributes.AddRange(metadata.Attributes);
                                     }
                                 }
@@ -592,14 +599,14 @@ namespace MarkMpn.Sql4Cds.Engine
                             {
                                 // Check if there are any applicable filter operator functions that match the type of the current attribute
                                 var identifiers = prevPrevWord.Split('.');
-                                var entity = default(EntityMetadata);
+                                var entity = default(EntityMetadataInfo);
                                 var attribute = default(AttributeMetadata);
 
                                 if (identifiers.Length == 2)
                                 {
                                     if (tables.TryGetValue(identifiers[0], out var tableName))
                                     {
-                                        if (TryParseTableName(tableName, out var instanceName, out _, out tableName) && _dataSources.TryGetValue(instanceName, out instance) && instance.Metadata.TryGetMinimalData(tableName, out entity))
+                                        if (TryParseTableName(tableName, out var instanceName, out _, out tableName) && _dataSources.TryGetValue(instanceName, out instance) && instance.Metadata.TryGetEntity(tableName, out entity))
                                         {
                                             attribute = entity.Attributes.SingleOrDefault(a => a.LogicalName.Equals(identifiers[1], StringComparison.OrdinalIgnoreCase));
                                         }
@@ -609,7 +616,7 @@ namespace MarkMpn.Sql4Cds.Engine
                                 {
                                     foreach (var table in tables.Values)
                                     {
-                                        if (TryParseTableName(table, out var instanceName, out _, out var tableName) && _dataSources.TryGetValue(instanceName, out instance) && instance.Metadata.TryGetMinimalData(tableName, out entity))
+                                        if (TryParseTableName(table, out var instanceName, out _, out var tableName) && _dataSources.TryGetValue(instanceName, out instance) && instance.Metadata.TryGetEntity(tableName, out entity))
                                         {
                                             var tableAttribute = entity.Attributes.SingleOrDefault(a => a.LogicalName.Equals(identifiers[0], StringComparison.OrdinalIgnoreCase));
 
@@ -829,7 +836,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 // Could be a table name
                 if (instance?.Metadata != null)
                 {
-                    IEnumerable<EntityMetadata> entities;
+                    IEnumerable<EntityMetadataInfo> entities;
                     IEnumerable<Message> messages = Array.Empty<Message>();
 
                     if (schemaName.Equals("metadata", StringComparison.OrdinalIgnoreCase))
@@ -861,11 +868,11 @@ namespace MarkMpn.Sql4Cds.Engine
                         if (recycleBinEntities?.Length > 0)
                             entities = instance.Metadata.GetAllEntities().Where(e => recycleBinEntities.Contains(e.LogicalName));
                         else
-                            entities = Array.Empty<EntityMetadata>();
+                            entities = Array.Empty<EntityMetadataInfo>();
                     }
                     else
                     {
-                        entities = Array.Empty<EntityMetadata>();
+                        entities = Array.Empty<EntityMetadataInfo>();
                     }
 
                     entities = entities.Where(e => e.LogicalName.StartsWith(lastPart, StringComparison.OrdinalIgnoreCase));
@@ -1506,14 +1513,14 @@ namespace MarkMpn.Sql4Cds.Engine
 
         class EntityAutocompleteItem : SqlAutocompleteItem
         {
-            private readonly EntityMetadata _entity;
+            private readonly EntityMetadataInfo _entity;
             private readonly IAttributeMetadataCache _metadata;
 
-            public EntityAutocompleteItem(EntityMetadata entity, IAttributeMetadataCache metadata, int replaceLength, bool tableNameOnly) : this(entity, (!tableNameOnly && entity.DataProviderId == MetaMetadataCache.ProviderId ? "metadata." : "") + entity.LogicalName, metadata, replaceLength)
+            public EntityAutocompleteItem(EntityMetadataInfo entity, IAttributeMetadataCache metadata, int replaceLength, bool tableNameOnly) : this(entity, (!tableNameOnly && entity.DataProviderId == MetaMetadataCache.ProviderId ? "metadata." : "") + entity.LogicalName, metadata, replaceLength)
             {
             }
 
-            public EntityAutocompleteItem(EntityMetadata entity, string alias, IAttributeMetadataCache metadata, int replaceLength) : base(alias, replaceLength, AutocompleteItemKind.Table)
+            public EntityAutocompleteItem(EntityMetadataInfo entity, string alias, IAttributeMetadataCache metadata, int replaceLength) : base(alias, replaceLength, AutocompleteItemKind.Table)
             {
                 _entity = entity;
                 _metadata = metadata;
@@ -1531,7 +1538,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
             public override string GetTextForReplace()
             {
-                _metadata.TryGetMinimalData(_entity.LogicalName, out _);
+                _metadata.TryGetEntity(_entity.LogicalName, out _);
                 return base.GetTextForReplace();
             }
 
@@ -1645,17 +1652,17 @@ namespace MarkMpn.Sql4Cds.Engine
 
         class JoinAutocompleteItem : SqlAutocompleteItem
         {
-            private readonly EntityMetadata _rhs;
+            private readonly EntityMetadataInfo _rhs;
             private readonly AttributeMetadata _attribute;
             private readonly string _lhs;
             private readonly IAttributeMetadataCache _metadata;
 
             public JoinAutocompleteItem(OneToManyRelationshipMetadata relationship, string join, bool oneToMany, IAttributeMetadataCache metadata, int replaceLength) : base(join, replaceLength, oneToMany ? AutocompleteItemKind.OneToManyJoin : AutocompleteItemKind.ManyToOneJoin)
             {
-                _rhs = metadata.GetAllEntities().SingleOrDefault(e => e.LogicalName == relationship.ReferencingEntity);
+                metadata.TryGetEntity(relationship.ReferencingEntity, out _rhs);
                 _lhs = relationship.ReferencedEntity;
 
-                if (!oneToMany && metadata.TryGetMinimalData(relationship.ReferencingEntity, out _rhs))
+                if (!oneToMany && metadata.TryGetEntity(relationship.ReferencingEntity, out _rhs))
                     _attribute = _rhs.Attributes.SingleOrDefault(a => a.LogicalName == relationship.ReferencingAttribute);
 
                 _metadata = metadata;
@@ -1686,9 +1693,9 @@ namespace MarkMpn.Sql4Cds.Engine
             public override string GetTextForReplace()
             {
                 if (_rhs != null)
-                    _metadata.TryGetMinimalData(_rhs.LogicalName, out _);
+                    _metadata.TryGetEntity(_rhs.LogicalName, out _);
 
-                _metadata.TryGetMinimalData(_lhs, out _);
+                _metadata.TryGetEntity(_lhs, out _);
                 return base.GetTextForReplace();
             }
 
@@ -1847,9 +1854,9 @@ namespace MarkMpn.Sql4Cds.Engine
 
         class EntityNameAutocompleteItem : SqlAutocompleteItem
         {
-            private readonly EntityMetadata _entity;
+            private readonly EntityMetadataInfo _entity;
 
-            public EntityNameAutocompleteItem(EntityMetadata entity, int replaceLength) : base(entity.LogicalName, replaceLength, AutocompleteItemKind.EntityName)
+            public EntityNameAutocompleteItem(EntityMetadataInfo entity, int replaceLength) : base(entity.LogicalName, replaceLength, AutocompleteItemKind.EntityName)
             {
                 _entity = entity;
             }

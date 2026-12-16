@@ -103,7 +103,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 List<Entity> entities;
                 DataTable dataTable;
-                EntityMetadata meta;
+                EntityMetadataInfo meta;
                 var eec = new ExpressionExecutionContext(context);
 
                 using (_timer.Run())
@@ -191,7 +191,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
         }
 
-        private OrganizationRequest CreateDeleteRequest(EntityMetadata meta, ExpressionExecutionContext context, Dictionary<string, Func<ExpressionExecutionContext, object>> attributeAccessors, DataSource dataSource)
+        private OrganizationRequest CreateDeleteRequest(EntityMetadataInfo meta, ExpressionExecutionContext context, Dictionary<string, Func<ExpressionExecutionContext, object>> attributeAccessors, DataSource dataSource)
         {
             // Special case messages for intersect entities
             if (meta.LogicalName == "principalobjectaccess")
@@ -224,7 +224,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
             else if (meta.IsIntersect == true)
             {
-                var relationship = meta.ManyToManyRelationships.Single();
+                var relationships = dataSource.Metadata.Relationships[meta.LogicalName];
+
+                var relationship = relationships.ManyToManyRelationships.Single();
 
                 var targetId = (Guid)attributeAccessors[relationship.Entity1IntersectAttribute](context);
                 var relatedId = (Guid)attributeAccessors[relationship.Entity2IntersectAttribute](context);
@@ -272,7 +274,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 fault.ErrorCode != 404; // Elastic tables
         }
 
-        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
+        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadataInfo meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             if (!req.Requests.All(r => r is DeleteRequest))
                 return base.ExecuteMultiple(dataSource, org, meta, req, options);

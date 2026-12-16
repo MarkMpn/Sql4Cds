@@ -4,10 +4,12 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web.UI;
 using FakeXrmEasy;
 using FakeXrmEasy.FakeMessageExecutors;
 using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 
 namespace MarkMpn.Sql4Cds.Engine.FetchXml.Tests
@@ -25,6 +27,7 @@ namespace MarkMpn.Sql4Cds.Engine.FetchXml.Tests
 
             _service = _context.GetOrganizationService();
 
+            _context.AddFakeMessageExecutor<RetrieveMetadataChangesRequest>(new RetrieveMetadataChangesHandler(new AttributeMetadataCache(_service)));
             SetRelationships(_context);
         }
 

@@ -83,6 +83,7 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         private readonly IAttributeMetadataCache _inner;
+        private readonly IRelationshipMetadataCache _relationships;
         private static readonly IDictionary<string, EntityMetadata> _customMetadata;
 
         static MetaMetadataCache()
@@ -296,22 +297,58 @@ namespace MarkMpn.Sql4Cds.Engine
         public MetaMetadataCache(IAttributeMetadataCache inner)
         {
             _inner = inner;
+            _relationships = new RelationshipMetadataCache(this);
+        }
+
+        private sealed class RelationshipMetadataCache : IRelationshipMetadataCache
+        {
+            private readonly MetaMetadataCache _owner;
+
+            public RelationshipMetadataCache(MetaMetadataCache owner)
+            {
+                _owner = owner;
+            }
+
+            public EntityRelationshipMetadataInfo this[string logicalName]
+            {
+                get
+                {
+                    if (_customMetadata.TryGetValue(logicalName, out var customMetadata))
+                        return EntityRelationshipMetadataInfo.FromEntityMetadata(customMetadata);
+
+                    return _owner._inner.Relationships[logicalName];
+                }
+            }
+
+            public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
+            {
+                if (_customMetadata.TryGetValue(logicalName, out var customMetadata))
+                {
+                    metadata = EntityRelationshipMetadataInfo.FromEntityMetadata(customMetadata);
+                    return true;
+                }
+
+                return _owner._inner.Relationships.TryGetRelationships(logicalName, out metadata);
+            }
         }
 
         /// <inheritdoc/>
-        public EntityMetadata this[string name]
+        public IRelationshipMetadataCache Relationships => _relationships;
+
+        /// <inheritdoc/>
+        public EntityMetadataInfo this[string name]
         {
             get
             {
                 if (_customMetadata.TryGetValue(name, out var metadata))
-                    return metadata;
+                    return EntityMetadataInfo.FromEntityMetadata(metadata);
 
                 return _inner[name];
             }
         }
 
         /// <inheritdoc/>
-        public EntityMetadata this[int otc]
+        public EntityTypeMetadataInfo this[int otc]
         {
             get
             {
@@ -320,30 +357,24 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         /// <inheritdoc/>
-        public bool TryGetValue(string logicalName, out EntityMetadata metadata)
+        public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
         {
-            if (_customMetadata.TryGetValue(logicalName, out metadata))
+            if (_customMetadata.TryGetValue(logicalName, out var customMetadata))
+            {
+                metadata = EntityMetadataInfo.FromEntityMetadata(customMetadata);
                 return true;
+            }
 
-            return _inner.TryGetValue(logicalName, out metadata);
-        }
-
-        /// <inheritdoc/>
-        public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata)
-        {
-            if (_customMetadata.TryGetValue(logicalName, out metadata))
-                return true;
-
-            return _inner.TryGetMinimalData(logicalName, out metadata);
+            return _inner.TryGetEntity(logicalName, out metadata);
         }
 
         /// <inheritdoc/>
         public string[] RecycleBinEntities => _inner.RecycleBinEntities;
 
         /// <inheritdoc/>
-        public IEnumerable<EntityMetadata> GetAllEntities()
+        public IEnumerable<EntityMetadataInfo> GetAllEntities()
         {
-            return _inner.GetAllEntities().Concat(_customMetadata.Values);
+            return _inner.GetAllEntities().Concat(_customMetadata.Values.Select(EntityMetadataInfo.FromEntityMetadata));
         }
 
         /// <inheritdoc/>

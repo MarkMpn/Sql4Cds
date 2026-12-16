@@ -41,7 +41,7 @@ namespace xrmtb.XrmToolBox.Controls.Helper
             var value = Format;
             if (string.IsNullOrWhiteSpace(value))
             {
-                metadata.TryGetValue(entity.LogicalName, out var entityMetadata);
+                metadata.TryGetEntity(entity.LogicalName, out var entityMetadata);
                 value = entityMetadata?.PrimaryNameAttribute ?? string.Empty;
             }
             if (!value.Contains("{{") || !value.Contains("}}"))
@@ -77,7 +77,7 @@ namespace xrmtb.XrmToolBox.Controls.Helper
             var value = entity[attribute];
 
             AttributeMetadata attributeMetadata = null;
-            if (metadata.TryGetValue(entity.LogicalName, out var entityMetadata))
+            if (metadata.TryGetEntity(entity.LogicalName, out var entityMetadata))
                 attributeMetadata = entityMetadata.Attributes.SingleOrDefault(a => a.LogicalName == attribute);
 
             if (EntitySerializer.AttributeToBaseType(value) is DateTime dtvalue && (dtvalue).Kind == DateTimeKind.Utc)

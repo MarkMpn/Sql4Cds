@@ -76,6 +76,7 @@
     <Compile Include="Metadata\Contact.cs" />
     <Compile Include="Metadata\New_CustomEntity.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="RetrieveMetadataChangesHandler.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
@@ -85,7 +86,7 @@
       <Version>1.58.1</Version>
     </PackageReference>
     <PackageReference Include="Microsoft.CrmSdk.XrmTooling.CoreAssembly">
-      <Version>9.1.1.1</Version>
+      <Version>9.1.1.103</Version>
     </PackageReference>
     <PackageReference Include="MSTest.TestAdapter">
       <Version>3.9.3</Version>

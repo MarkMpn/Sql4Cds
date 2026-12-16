@@ -121,7 +121,7 @@ namespace MarkMpn.Sql4Cds.XTB
             return true;
         }
 
-        private string GetDisplayName(int count, EntityMetadata meta)
+        private string GetDisplayName(int count, EntityMetadataInfo meta)
         {
             if (count == 1)
                 return meta.DisplayName.UserLocalizedLabel?.Label ?? meta.LogicalName;

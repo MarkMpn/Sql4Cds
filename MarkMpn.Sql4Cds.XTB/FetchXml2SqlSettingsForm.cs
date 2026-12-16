@@ -172,13 +172,13 @@ namespace MarkMpn.Sql4Cds.XTB
             UpdateOptions();
         }
 
-        class DemoMetadataCache : IAttributeMetadataCache
+        class DemoMetadataCache : IAttributeMetadataCache, IRelationshipMetadataCache
         {
-            private Dictionary<string, EntityMetadata> _cache;
+            private Dictionary<string, EntityMetadataInfo> _cache;
 
             public DemoMetadataCache()
             {
-                var contact = new EntityMetadata
+                var contact = new EntityMetadataInfo
                 {
                     LogicalName = "contact"
                 };
@@ -187,31 +187,46 @@ namespace MarkMpn.Sql4Cds.XTB
                 var fullname = new StringAttributeMetadata { LogicalName = "fullname" };
                 var contactid = new UniqueIdentifierAttributeMetadata { LogicalName = "contactid" };
                 var createdon = new DateTimeAttributeMetadata { LogicalName = "createdon", DateTimeBehavior = DateTimeBehavior.UserLocal };
-                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes)).SetValue(contact, new AttributeMetadata[] { contactid, firstname, fullname, createdon });
+                contact.Attributes = new AttributeMetadata[] { contactid, firstname, fullname, createdon };
 
-                _cache = new Dictionary<string, EntityMetadata>
+                _cache = new Dictionary<string, EntityMetadataInfo>
                 {
                     [contact.LogicalName] = contact
                 };
             }
 
-            public EntityMetadata this[string name] => _cache[name];
+            public EntityMetadataInfo this[string name] => _cache[name];
 
-            public EntityMetadata this[int otc] => throw new NotImplementedException();
+            EntityRelationshipMetadataInfo IRelationshipMetadataCache.this[string logicalName] => new EntityRelationshipMetadataInfo();
 
-            public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata)
+            public IRelationshipMetadataCache Relationships => this;
+
+            public EntityTypeMetadataInfo this[int otc] => throw new NotImplementedException();
+
+            public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
             {
-                return TryGetValue(logicalName, out metadata);
+                if (_cache.TryGetValue(logicalName, out metadata))
+                    return true;
+
+                metadata = null;
+                return false;
             }
 
-            public bool TryGetValue(string logicalName, out EntityMetadata metadata)
+            public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
             {
-                return _cache.TryGetValue(logicalName, out metadata);
+                if (_cache.TryGetValue(logicalName, out var entityMetadata))
+                {
+                    metadata = new EntityRelationshipMetadataInfo();
+                    return true;
+                }
+
+                metadata = null;
+                return false;
             }
 
             public string[] RecycleBinEntities => throw new NotImplementedException();
 
-            public IEnumerable<EntityMetadata> GetAllEntities() => throw new NotImplementedException();
+            public IEnumerable<EntityMetadataInfo> GetAllEntities() => throw new NotImplementedException();
 
             public string[] TryGetRecycleBinEntities() => throw new NotImplementedException();
         }

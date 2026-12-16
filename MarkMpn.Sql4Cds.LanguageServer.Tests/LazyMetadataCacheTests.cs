@@ -44,7 +44,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 }
 
                 var entity = source.Metadata["account"];
-                Assert.AreSame(entity, source.Metadata[1]);
+                var entityType = source.Metadata[1];
+                Assert.AreEqual(entity.LogicalName, entityType.LogicalName);
+                Assert.AreEqual(entity.PrimaryIdAttribute, entityType.PrimaryIdAttribute);
                 Assert.AreEqual(1, service.StampRequests);
                 Assert.AreEqual(1, service.EntityLoads);
                 Assert.IsFalse(File.Exists(Path.Combine(path, orgId + ".json.gz")), "The legacy full cache must not be written");
@@ -80,7 +82,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             {
                 var directory = Path.Combine(path, orgId + ".lazy");
                 Directory.CreateDirectory(directory);
-                var filename = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("name:account"))) + ".json.gz";
+                var filename = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("name:account:entity"))) + ".json.gz";
                 using (var stream = File.Create(Path.Combine(directory, filename)))
                 using (var gzip = new GZipStream(stream, CompressionLevel.Optimal))
                 using (var writer = new StreamWriter(gzip))
@@ -88,7 +90,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                     writer.Write(new JObject
                     {
                         ["Version"] = "9.2:" + savedStamp,
-                        ["QueryVersion"] = 2,
+                        ["QueryVersion"] = 4,
                         ["Entity"] = new JObject { ["LogicalName"] = "account", ["ObjectTypeCode"] = 1 }
                     }.ToString());
                 }
@@ -136,11 +138,19 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 var cache = MetadataTestHelper.PersistentCache(path, rpc, service, orgId);
                 var metadata = cache[1];
                 Assert.AreEqual(1, service.EntityLoads);
-                Assert.AreEqual("name", metadata.Attributes.Single().LogicalName);
-                Assert.AreEqual("contact", metadata.OneToManyRelationships.Single().ReferencingEntity);
+                Assert.AreEqual("account", metadata.LogicalName);
+                Assert.AreEqual("accountid", metadata.PrimaryIdAttribute);
+
+                var fullMetadata = cache[metadata.LogicalName];
+                Assert.AreEqual("name", fullMetadata.Attributes.Single().LogicalName);
+                EntityRelationshipMetadataInfo fullRelationships = null;
+                Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetRelationships(metadata.LogicalName, out fullRelationships), TimeSpan.FromSeconds(10)));
+                Assert.AreEqual("contact", fullRelationships.OneToManyRelationships.Single().ReferencingEntity);
+
                 var nextService = new MetadataService { AllowEntityLoads = false };
                 var nextCache = MetadataTestHelper.PersistentCache(path, rpc, nextService, orgId);
-                Assert.AreEqual("name", nextCache[1].Attributes.Single().LogicalName);
+                Assert.AreEqual("account", nextCache[1].LogicalName);
+                Assert.AreEqual("name", nextCache["account"].Attributes.Single().LogicalName);
                 Assert.AreEqual(0, nextService.EntityLoads);
             }
             finally
@@ -164,11 +174,52 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             {
                 var service = new MetadataService();
                 var cache = MetadataTestHelper.PersistentCache(path, rpc, service, orgId);
+
+                if (lookup == "minimal")
+                {
+                    EntityMetadataInfo minimalEntity = null;
+                    Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetEntity("account", out minimalEntity), TimeSpan.FromSeconds(10)));
+                    Assert.AreEqual(1, service.EntityLoads);
+                    Assert.AreEqual("account", minimalEntity.LogicalName);
+
+                    var minimalFilename = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("name:account:entity"))) + ".json.gz";
+                    Assert.IsTrue(File.Exists(Path.Combine(path, orgId + ".lazy", minimalFilename)));
+                    Assert.AreEqual(0, Directory.GetFiles(path, "*.tmp", SearchOption.AllDirectories).Length);
+
+                    var minimalNextService = new MetadataService { AllowEntityLoads = false };
+                    var minimalNextCache = MetadataTestHelper.PersistentCache(path, rpc, minimalNextService, orgId);
+                    Assert.IsTrue(minimalNextCache.TryGetEntity("account", out var cachedEntity));
+                    Assert.AreEqual(0, minimalNextService.EntityLoads);
+                    Assert.AreEqual("account", cachedEntity.LogicalName);
+                    Assert.AreEqual(1, cachedEntity.ObjectTypeCode);
+                    Assert.IsInstanceOfType<StringAttributeMetadata>(cachedEntity.Attributes.Single());
+                    Assert.AreEqual("name", cachedEntity.Attributes.Single().LogicalName);
+                    return;
+                }
+
+                if (lookup == "otc")
+                {
+                    var typeMetadata = cache[1];
+                    Assert.AreEqual(1, service.EntityLoads);
+                    Assert.AreEqual("account", typeMetadata.LogicalName);
+                    Assert.AreEqual("accountid", typeMetadata.PrimaryIdAttribute);
+
+                    var otcFilename = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("otc:1"))) + ".json.gz";
+                    Assert.IsTrue(File.Exists(Path.Combine(path, orgId + ".lazy", otcFilename)));
+                    Assert.AreEqual(0, Directory.GetFiles(path, "*.tmp", SearchOption.AllDirectories).Length);
+
+                    var nextServiceByOtc = new MetadataService { AllowEntityLoads = false };
+                    var nextCacheByOtc = MetadataTestHelper.PersistentCache(path, rpc, nextServiceByOtc, orgId);
+                    Assert.AreEqual("account", nextCacheByOtc[1].LogicalName);
+                    Assert.AreEqual(0, nextServiceByOtc.EntityLoads);
+                    return;
+                }
+
                 var entity = Load(cache, lookup);
                 Assert.AreEqual(1, service.EntityLoads);
                 Assert.AreEqual("account", entity.LogicalName);
 
-                var key = lookup == "otc" ? "otc:1" : "name:account";
+                var key = lookup == "otc" ? "otc:1" : "name:account:entity";
                 var filename = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) + ".json.gz";
                 Assert.IsTrue(File.Exists(Path.Combine(path, orgId + ".lazy", filename)));
                 Assert.AreEqual(0, Directory.GetFiles(path, "*.tmp", SearchOption.AllDirectories).Length);
@@ -181,7 +232,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 Assert.AreEqual(1, cached.ObjectTypeCode);
                 Assert.IsInstanceOfType<StringAttributeMetadata>(cached.Attributes.Single());
                 Assert.AreEqual("name", cached.Attributes.Single().LogicalName);
-                Assert.AreEqual("contact", cached.OneToManyRelationships.Single().ReferencingEntity);
+                Assert.IsFalse(nextCache.TryGetRelationships(cached.LogicalName, out _));
             }
             finally
             {
@@ -190,18 +241,14 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             }
         }
 
-        private static EntityMetadata Load(IAttributeMetadataCache cache, string lookup)
+        private static EntityMetadataInfo Load(IAttributeMetadataCache cache, string lookup)
         {
             if (lookup == "name")
                 return cache["ACCOUNT"];
             if (lookup == "otc")
-                return cache[1];
+                return cache[cache[1].LogicalName];
 
-            EntityMetadata metadata = null;
-            Assert.IsTrue(SpinWait.SpinUntil(() => lookup == "minimal"
-                ? cache.TryGetMinimalData("account", out metadata)
-                : cache.TryGetValue("account", out metadata), TimeSpan.FromSeconds(10)));
-            return metadata;
+            return cache["account"];
         }
 
         private sealed class MetadataService : IOrganizationService
@@ -270,6 +317,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
 
                 var entity = new EntityMetadata { LogicalName = "account" };
                 typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.ObjectTypeCode)).SetValue(entity, 1);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.PrimaryIdAttribute)).SetValue(entity, "accountid");
                 typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes)).SetValue(entity,
                     new AttributeMetadata[] { new StringAttributeMetadata { LogicalName = "name" } });
                 typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.OneToManyRelationships)).SetValue(entity,
@@ -285,9 +333,29 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
 
                 if (request is RetrieveMetadataChangesRequest byCode)
                 {
-                    Assert.AreEqual(nameof(EntityMetadata.ObjectTypeCode), byCode.Query.Criteria.Conditions.Single().PropertyName);
-                    Assert.IsTrue(byCode.Query.AttributeQuery.Properties.AllProperties);
-                    Assert.IsTrue(byCode.Query.RelationshipQuery.Properties.AllProperties);
+                    var propertyName = byCode.Query.Criteria.Conditions.Single().PropertyName;
+
+                    if (propertyName == nameof(EntityMetadata.ObjectTypeCode))
+                    {
+                        CollectionAssert.AreEquivalent(new[]
+                        {
+                            nameof(EntityMetadata.LogicalName),
+                            nameof(EntityMetadata.DataProviderId),
+                            nameof(EntityMetadata.PrimaryIdAttribute),
+                            nameof(EntityMetadata.ObjectTypeCode)
+                        }, byCode.Query.Properties.PropertyNames.ToArray());
+                        Assert.IsNull(byCode.Query.AttributeQuery);
+                        Assert.IsNull(byCode.Query.RelationshipQuery);
+                    }
+                    else if (propertyName == nameof(EntityMetadata.LogicalName))
+                    {
+                        Assert.AreEqual("account", (byCode.Query.Criteria.Conditions.Single().Value as string)?.ToLowerInvariant());
+                    }
+                    else
+                    {
+                        Assert.Fail("Unexpected metadata query property: " + propertyName);
+                    }
+
                     var response = new RetrieveMetadataChangesResponse();
                     response.Results["EntityMetadata"] = new EntityMetadataCollection { entity };
                     return response;

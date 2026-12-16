@@ -1,27 +1,30 @@
-﻿using Microsoft.Xrm.Sdk;
-using Microsoft.Xrm.Sdk.Messages;
-using Microsoft.Xrm.Sdk.Metadata;
-using Microsoft.Xrm.Sdk.Metadata.Query;
-using Microsoft.Xrm.Sdk.Query;
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.ServiceModel;
 using System.Threading.Tasks;
+using System.Xml.Linq;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
+using Microsoft.Xrm.Sdk.Metadata;
+using Microsoft.Xrm.Sdk.Metadata.Query;
+using Microsoft.Xrm.Sdk.Query;
 
 namespace MarkMpn.Sql4Cds.Engine
 {
     /// <summary>
     /// A default implementation of <see cref="IAttributeMetadataCache"/>
     /// </summary>
-    public class AttributeMetadataCache : IAttributeMetadataCache
+    public class AttributeMetadataCache : IAttributeMetadataCache, IRelationshipMetadataCache
     {
         private readonly IOrganizationService _org;
-        private readonly IDictionary<string, EntityMetadata> _metadata;
         private readonly ConcurrentDictionary<string, byte> _loading;
-        private readonly IDictionary<string, EntityMetadata> _minimalMetadata;
-        private readonly ConcurrentDictionary<string, byte> _minimalLoading;
+        private readonly IDictionary<string, EntityMetadataInfo> _entityMetadata;
+        private readonly ConcurrentDictionary<string, byte> _entityLoading;
+        private readonly IDictionary<string, EntityRelationshipMetadataInfo> _relationshipMetadata;
+        private readonly ConcurrentDictionary<string, byte> _relationshipLoading;
+        private readonly IDictionary<int, EntityTypeMetadataInfo> _otcMetadata;
         private readonly IDictionary<string, Exception> _invalidEntities;
         private readonly Lazy<string[]> _recycleBinEntities;
         private readonly Lazy<Task<string[]>> _recycleBinLoad;
@@ -33,17 +36,24 @@ namespace MarkMpn.Sql4Cds.Engine
         public AttributeMetadataCache(IOrganizationService org)
         {
             _org = org;
-            _metadata = new ConcurrentDictionary<string, EntityMetadata>(StringComparer.OrdinalIgnoreCase);
             _loading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
-            _minimalMetadata = new ConcurrentDictionary<string, EntityMetadata>(StringComparer.OrdinalIgnoreCase);
-            _minimalLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            _entityMetadata = new ConcurrentDictionary<string, EntityMetadataInfo>(StringComparer.OrdinalIgnoreCase);
+            _entityLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            _relationshipMetadata = new ConcurrentDictionary<string, EntityRelationshipMetadataInfo>(StringComparer.OrdinalIgnoreCase);
+            _relationshipLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            _otcMetadata = new ConcurrentDictionary<int, EntityTypeMetadataInfo>();
             _invalidEntities = new ConcurrentDictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
             _recycleBinEntities = new Lazy<string[]>(() =>
             {
                 // Check the recyclebinconfig entity exists
                 try
                 {
-                    _ = this["recyclebinconfig"];
+                    _org.Execute(new RetrieveEntityRequest
+                    {
+                        LogicalName = "recyclebinconfig",
+                        EntityFilters = EntityFilters.Entity,
+                        RetrieveAsIfPublished = true
+                    });
                 }
                 catch (FaultException<OrganizationServiceFault> ex) when (
                     ex.Detail.ErrorCode == unchecked((int)0x80040217) ||
@@ -83,12 +93,15 @@ namespace MarkMpn.Sql4Cds.Engine
             _recycleBinLoad = new Lazy<Task<string[]>>(() => Task.Run(() => _recycleBinEntities.Value));
         }
 
+        /// <inheritdoc/>
+        public IRelationshipMetadataCache Relationships => this;
+
         /// <inheritdoc cref="IAttributeMetadataCache.this{string}"/>
-        public EntityMetadata this[string name]
+        public EntityMetadataInfo this[string name]
         {
             get
             {
-                if (_metadata.TryGetValue(name, out var value))
+                if (_entityMetadata.TryGetValue(name, out var value))
                     return value;
 
                 if (_invalidEntities.TryGetValue(name, out var cachedEx))
@@ -96,100 +109,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
                 try
                 {
-                    var metadata = (RetrieveEntityResponse)_org.Execute(new RetrieveEntityRequest
-                    {
-                        LogicalName = name.ToLowerInvariant(),
-                        EntityFilters = EntityFilters.Attributes | EntityFilters.Relationships
-                    });
-
-                    _metadata[name] = metadata.EntityMetadata;
-                    return metadata.EntityMetadata;
-                }
-                catch (FaultException ex)
-                {
-                    _invalidEntities[name] = ex;
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    _invalidEntities[name] = ex;
-                    throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault { Message = ex.Message });
-                }
-            }
-        }
-
-        /// <inheritdoc cref="IAttributeMetadataCache.this{int}"/>
-        public EntityMetadata this[int otc]
-        {
-            get
-            {
-                var metadata = _metadata.Values.SingleOrDefault(e => e.ObjectTypeCode == otc);
-
-                if (metadata != null)
-                    return metadata;
-
-                var qry = new RetrieveMetadataChangesRequest
-                {
-                    Query = new EntityQueryExpression
-                    {
-                        Criteria = new MetadataFilterExpression
-                        {
-                            Conditions =
-                            {
-                                new MetadataConditionExpression(nameof(EntityMetadata.ObjectTypeCode), MetadataConditionOperator.Equals, otc)
-                            }
-                        },
-                        Properties = new MetadataPropertiesExpression { AllProperties = true },
-                        AttributeQuery = new AttributeQueryExpression
-                        {
-                            Properties = new MetadataPropertiesExpression { AllProperties = true }
-                        },
-                        RelationshipQuery = new RelationshipQueryExpression
-                        {
-                            Properties = new MetadataPropertiesExpression { AllProperties = true }
-                        }
-                    }
-                };
-
-                var resp = (RetrieveMetadataChangesResponse) _org.Execute(qry);
-
-                if (resp.EntityMetadata.Count == 0)
-                    throw new FaultException("Unknown entity " + otc);
-
-                _metadata[resp.EntityMetadata[0].LogicalName] = resp.EntityMetadata[0];
-                return resp.EntityMetadata[0];
-            }
-        }
-
-        /// <inheritdoc/>
-        public bool TryGetValue(string logicalName, out EntityMetadata metadata)
-        {
-            if (_metadata.TryGetValue(logicalName, out metadata))
-                return true;
-
-            if (_loading.TryAdd(logicalName, 0))
-            {
-                var task = Task.Run(() => this[logicalName]);
-                OnMetadataLoading(new MetadataLoadingEventArgs(logicalName, task));
-            }
-
-            return false;
-        }
-
-        /// <inheritdoc/>
-        public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata)
-        {
-            if (_metadata.TryGetValue(logicalName, out metadata))
-                return true;
-
-            if (_minimalMetadata.TryGetValue(logicalName, out metadata))
-                return true;
-
-            if (!_loading.ContainsKey(logicalName) && _minimalLoading.TryAdd(logicalName, 0))
-            {
-                var task = Task.Run(() =>
-                {
-                    var metadataChanges = (RetrieveMetadataChangesResponse)_org.Execute(new RetrieveMetadataChangesRequest
+                    var metadata = (RetrieveMetadataChangesResponse)_org.Execute(new RetrieveMetadataChangesRequest
                     {
                         Query = new EntityQueryExpression
                         {
@@ -197,7 +117,7 @@ namespace MarkMpn.Sql4Cds.Engine
                             {
                                 Conditions =
                                 {
-                                    new MetadataConditionExpression(nameof(EntityMetadata.LogicalName), MetadataConditionOperator.Equals, logicalName.ToLowerInvariant())
+                                    new MetadataConditionExpression(nameof(EntityMetadata.LogicalName), MetadataConditionOperator.Equals, name.ToLowerInvariant())
                                 }
                             },
                             Properties = new MetadataPropertiesExpression
@@ -205,13 +125,20 @@ namespace MarkMpn.Sql4Cds.Engine
                                 PropertyNames =
                                 {
                                     nameof(EntityMetadata.LogicalName),
+                                    nameof(EntityMetadata.LogicalCollectionName),
+                                    nameof(EntityMetadata.DisplayCollectionName),
                                     nameof(EntityMetadata.DisplayName),
                                     nameof(EntityMetadata.Description),
+                                    nameof(EntityMetadata.EnforceStateTransitions),
+                                    nameof(EntityMetadata.IsArchivalEnabled),
                                     nameof(EntityMetadata.IsIntersect),
-                                    nameof(EntityMetadata.Attributes),
-                                    nameof(EntityMetadata.ManyToOneRelationships),
-                                    nameof(EntityMetadata.OneToManyRelationships),
-                                    nameof(EntityMetadata.ManyToManyRelationships),
+                                    nameof(EntityMetadata.IsRetentionEnabled),
+                                    nameof(EntityMetadata.ObjectTypeCode),
+                                    nameof(EntityMetadata.EntitySetName),
+                                    nameof(EntityMetadata.PrimaryNameAttribute),
+                                    nameof(EntityMetadata.PrimaryIdAttribute),
+                                    nameof(EntityMetadata.DataProviderId),
+                                    nameof(EntityMetadata.Attributes)
                                 }
                             },
                             AttributeQuery = new AttributeQueryExpression
@@ -232,35 +159,177 @@ namespace MarkMpn.Sql4Cds.Engine
                                         nameof(EnumAttributeMetadata.OptionSet)
                                     }
                                 }
-                            },
-                            RelationshipQuery = new RelationshipQueryExpression
-                            {
-                                Properties = new MetadataPropertiesExpression
-                                {
-                                    PropertyNames =
-                                    {
-                                        nameof(OneToManyRelationshipMetadata.ReferencedEntity),
-                                        nameof(OneToManyRelationshipMetadata.ReferencedAttribute),
-                                        nameof(OneToManyRelationshipMetadata.ReferencingEntity),
-                                        nameof(OneToManyRelationshipMetadata.ReferencingAttribute),
-                                        nameof(ManyToManyRelationshipMetadata.Entity1IntersectAttribute),
-                                        nameof(ManyToManyRelationshipMetadata.Entity2IntersectAttribute)
-                                    }
-                                }
                             }
                         }
                     });
 
-                    _minimalMetadata[logicalName] = metadataChanges.EntityMetadata[0];
+                    if (metadata.EntityMetadata.Count == 0)
+                        throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault { Message = "Unknown entity " + name, ErrorCode = unchecked((int)0x80041102) });
+
+                    _entityMetadata[name] = EntityMetadataInfo.FromEntityMetadata(metadata.EntityMetadata[0]);
 
                     var entityLogicalNameProp = typeof(AttributeMetadata).GetProperty(nameof(AttributeMetadata.EntityLogicalName));
-                    foreach (var attr in metadataChanges.EntityMetadata[0].Attributes)
-                        entityLogicalNameProp.SetValue(attr, logicalName, null);
-                });
+                    if (metadata.EntityMetadata[0].Attributes != null)
+                    {
+                        foreach (var attr in metadata.EntityMetadata[0].Attributes)
+                            entityLogicalNameProp.SetValue(attr, name, null);
+                    }
+
+                    if (metadata.EntityMetadata[0].ObjectTypeCode != null)
+                        _otcMetadata[metadata.EntityMetadata[0].ObjectTypeCode.Value] = EntityTypeMetadataInfo.FromEntityMetadata(metadata.EntityMetadata[0]);
+
+                    return _entityMetadata[name];
+                }
+                catch (FaultException ex)
+                {
+                    _invalidEntities[name] = ex;
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _invalidEntities[name] = ex;
+                    throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault { Message = ex.Message });
+                }
+            }
+        }
+
+        EntityRelationshipMetadataInfo IRelationshipMetadataCache.this[string logicalName]
+        {
+            get
+            {
+                if (_relationshipMetadata.TryGetValue(logicalName, out var relationshipMetadata))
+                    return relationshipMetadata;
+
+                var loaded = LoadRelationships(logicalName);
+                _relationshipMetadata[logicalName] = loaded;
+                return loaded;
+            }
+        }
+
+        /// <inheritdoc cref="IAttributeMetadataCache.this{int}"/>
+        public EntityTypeMetadataInfo this[int otc]
+        {
+            get
+            {
+                var metadata = _entityMetadata.Values.SingleOrDefault(e => e.ObjectTypeCode == otc);
+
+                if (metadata != null)
+                    return metadata;
+
+                if (_otcMetadata.TryGetValue(otc, out var otcMetadata))
+                    return otcMetadata;
+
+                var qry = new RetrieveMetadataChangesRequest
+                {
+                    Query = new EntityQueryExpression
+                    {
+                        Criteria = new MetadataFilterExpression
+                        {
+                            Conditions =
+                            {
+                                new MetadataConditionExpression(nameof(EntityMetadata.ObjectTypeCode), MetadataConditionOperator.Equals, otc)
+                            }
+                        },
+                        Properties = new MetadataPropertiesExpression
+                        {
+                            PropertyNames =
+                            {
+                                nameof(EntityMetadata.LogicalName),
+                                nameof(EntityMetadata.DataProviderId),
+                                nameof(EntityMetadata.PrimaryIdAttribute),
+                                nameof(EntityMetadata.ObjectTypeCode)
+                            }
+                        }
+                    }
+                };
+
+                var resp = (RetrieveMetadataChangesResponse) _org.Execute(qry);
+
+                if (resp.EntityMetadata.Count == 0)
+                    throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault { Message = "Unknown entity " + otc, ErrorCode = unchecked((int)0x80041102) });
+
+                var result = EntityTypeMetadataInfo.FromEntityMetadata(resp.EntityMetadata[0]);
+                _otcMetadata[otc] = result;
+                return result;
+            }
+        }
+
+        /// <inheritdoc/>
+        public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
+        {
+            if (_entityMetadata.TryGetValue(logicalName, out metadata))
+                return true;
+
+            if (!_loading.ContainsKey(logicalName) && _entityLoading.TryAdd(logicalName, 0))
+            {
+                var task = Task.Run(() => this[logicalName]);
                 OnMetadataLoading(new MetadataLoadingEventArgs(logicalName, task));
             }
 
             return false;
+        }
+
+        /// <inheritdoc/>
+        public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
+        {
+            if (_relationshipMetadata.TryGetValue(logicalName, out metadata))
+                return true;
+
+            if (!_loading.ContainsKey(logicalName) && _relationshipLoading.TryAdd(logicalName, 0))
+            {
+                var task = Task.Run(() => ((IRelationshipMetadataCache)this)[logicalName]);
+                OnMetadataLoading(new MetadataLoadingEventArgs(logicalName, task));
+            }
+
+            return false;
+        }
+
+        private EntityRelationshipMetadataInfo LoadRelationships(string logicalName)
+        {
+            var metadataChanges = (RetrieveMetadataChangesResponse)_org.Execute(new RetrieveMetadataChangesRequest
+            {
+                Query = new EntityQueryExpression
+                {
+                    Criteria = new MetadataFilterExpression
+                    {
+                        Conditions =
+                        {
+                            new MetadataConditionExpression(nameof(EntityMetadata.LogicalName), MetadataConditionOperator.Equals, logicalName.ToLowerInvariant())
+                        }
+                    },
+                    Properties = new MetadataPropertiesExpression
+                    {
+                        PropertyNames =
+                        {
+                            nameof(EntityMetadata.LogicalName),
+                            nameof(EntityMetadata.ManyToOneRelationships),
+                            nameof(EntityMetadata.OneToManyRelationships),
+                            nameof(EntityMetadata.ManyToManyRelationships),
+                        }
+                    },
+                    RelationshipQuery = new RelationshipQueryExpression
+                    {
+                        Properties = new MetadataPropertiesExpression
+                        {
+                            PropertyNames =
+                            {
+                                nameof(OneToManyRelationshipMetadata.ReferencedEntity),
+                                nameof(OneToManyRelationshipMetadata.ReferencedAttribute),
+                                nameof(OneToManyRelationshipMetadata.ReferencingEntity),
+                                nameof(OneToManyRelationshipMetadata.ReferencingAttribute),
+                                nameof(OneToManyRelationshipMetadata.IsHierarchical),
+                                nameof(ManyToManyRelationshipMetadata.Entity1IntersectAttribute),
+                                nameof(ManyToManyRelationshipMetadata.Entity2IntersectAttribute)
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (metadataChanges.EntityMetadata.Count == 0)
+                throw new FaultException("Unknown entity " + logicalName);
+
+            return EntityRelationshipMetadataInfo.FromEntityMetadata(metadataChanges.EntityMetadata[0]);
         }
 
         /// <inheritdoc/>
@@ -274,9 +343,9 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         /// <inheritdoc/>
-        public IEnumerable<EntityMetadata> GetAllEntities()
+        public IEnumerable<EntityMetadataInfo> GetAllEntities()
         {
-            return _metadata.Values;
+            return _entityMetadata.Values;
         }
 
         /// <inheritdoc/>

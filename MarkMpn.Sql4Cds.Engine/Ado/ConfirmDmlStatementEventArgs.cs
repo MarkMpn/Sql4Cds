@@ -19,7 +19,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <param name="metadata">The metadata of the entity that will be affected</param>
         /// <param name="bypassCustomPluginExecution">Indicates if custom plugins will be bypassed by the operation</param>
         /// <param name="targetDataSource">The data source in which the operation will take place</param>
-        internal ConfirmDmlStatementEventArgs(int count, EntityMetadata metadata, bool bypassCustomPluginExecution, DataSource targetDataSource)
+        internal ConfirmDmlStatementEventArgs(int count, EntityMetadataInfo metadata, bool bypassCustomPluginExecution, DataSource targetDataSource)
         {
             Count = count;
             Metadata = metadata;
@@ -48,7 +48,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// Returns the metadata of the entity that will be affected
         /// </summary>
-        public EntityMetadata Metadata { get; }
+        public EntityMetadataInfo Metadata { get; }
 
         /// <summary>
         /// Returns the details of the temporary table that will be affected

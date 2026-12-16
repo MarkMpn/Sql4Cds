@@ -1811,7 +1811,9 @@ namespace MarkMpn.Sql4Cds.Engine
                             case @operator.eqorunder:
                             case @operator.notunder:
                                 {
-                                    var cte = GetUnderCte(meta, new Guid(condition.value), ctes, condition.@operator == @operator.under);
+                                    var underRelationships = metadata?.Relationships[meta.LogicalName];
+
+                                    var cte = GetUnderCte(meta, underRelationships, new Guid(condition.value), ctes, condition.@operator == @operator.under);
                                     var inPred = new InPredicate
                                     {
                                         Expression = field,
@@ -1873,7 +1875,9 @@ namespace MarkMpn.Sql4Cds.Engine
                             case @operator.above:
                             case @operator.eqorabove:
                                 {
-                                    var cte = GetAboveCte(meta, new Guid(condition.value), ctes, condition.@operator == @operator.above);
+                                    var aboveRelationships = metadata?.Relationships[meta.LogicalName];
+
+                                    var cte = GetAboveCte(meta, aboveRelationships, new Guid(condition.value), ctes, condition.@operator == @operator.above);
                                     var inPred = new InPredicate
                                     {
                                         Expression = field,
@@ -2131,9 +2135,9 @@ namespace MarkMpn.Sql4Cds.Engine
         /// UNION ALL
         /// SELECT account.accountid FROM account INNER JOIN account_hierarchical ON account.parentaccountid = account_hierarchical.accountid
         /// </remarks>
-        private static CommonTableExpression GetUnderCte(EntityMetadata meta, Guid guid, IDictionary<string, CommonTableExpression> ctes, bool excludeAnchor)
+        private static CommonTableExpression GetUnderCte(EntityMetadataInfo meta, EntityRelationshipMetadataInfo relationships, Guid guid, IDictionary<string, CommonTableExpression> ctes, bool excludeAnchor)
         {
-            return GetCte(meta, guid, false, ctes, excludeAnchor);
+            return GetCte(meta, relationships, guid, false, ctes, excludeAnchor);
         }
 
         /// <summary>
@@ -2153,9 +2157,9 @@ namespace MarkMpn.Sql4Cds.Engine
         /// UNION ALL
         /// SELECT account.accountid, account.parentaccountid FROM account INNER JOIN account_hierarchical ON account.accountid = account_hierarchical.parentaccountid
         /// </remarks>
-        private static CommonTableExpression GetAboveCte(EntityMetadata meta, Guid guid, IDictionary<string, CommonTableExpression> ctes, bool excludeAnchor)
+        private static CommonTableExpression GetAboveCte(EntityMetadataInfo meta, EntityRelationshipMetadataInfo relationships, Guid guid, IDictionary<string, CommonTableExpression> ctes, bool excludeAnchor)
         {
-            return GetCte(meta, guid, true, ctes, excludeAnchor);
+            return GetCte(meta, relationships, guid, true, ctes, excludeAnchor);
         }
 
         /// <summary>
@@ -2166,12 +2170,12 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <param name="above">Indicates if the CTE should find records above the selected record (<c>true</c>) or below (<c>false</c>)</param>
         /// <param name="ctes">The details of all the CTEs already in the query</param>
         /// <returns>The CTE that represents the required query</returns>
-        private static CommonTableExpression GetCte(EntityMetadata meta, Guid guid, bool above, IDictionary<string, CommonTableExpression> ctes, bool excludeAnchor)
+        private static CommonTableExpression GetCte(EntityMetadataInfo meta, EntityRelationshipMetadataInfo relationships, Guid guid, bool above, IDictionary<string, CommonTableExpression> ctes, bool excludeAnchor)
         {
             if (meta == null)
                 throw new DisconnectedException();
 
-            var hierarchyRelationship = meta.ManyToOneRelationships.SingleOrDefault(r => r.IsHierarchical == true);
+            var hierarchyRelationship = relationships?.ManyToOneRelationships?.SingleOrDefault(r => r.IsHierarchical == true);
 
             if (hierarchyRelationship == null)
                 throw new NotSupportedException("No hierarchical relationship defined for " + meta.LogicalName);
