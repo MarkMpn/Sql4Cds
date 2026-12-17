@@ -40,7 +40,6 @@ namespace MarkMpn.Sql4Cds.Engine
         /// </remarks>
         bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata);
 
-
         /// <summary>
         /// Returns a list of entity logical names that are enabled for recycle bin access
         /// </summary>

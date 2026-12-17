@@ -28,6 +28,10 @@ namespace MarkMpn.Sql4Cds.Engine
         private readonly ConcurrentDictionary<string, byte> _attributeTextLoading;
         private readonly IDictionary<int, EntityTypeMetadataInfo> _otcMetadata;
         private readonly IDictionary<string, Exception> _invalidEntities;
+        private volatile bool _allEntitiesUnavailable = true;
+        private volatile EntityMetadataInfo[] _allEntitiesCache;
+        private readonly object _allEntitiesLock = new object();
+        private Task _allEntitiesLoad;
         private readonly Lazy<string[]> _recycleBinEntities;
         private readonly Lazy<Task<string[]>> _recycleBinLoad;
         private readonly Lazy<int> _labelLanguageCode;
@@ -473,7 +477,63 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <inheritdoc/>
         public IEnumerable<EntityMetadataInfo> GetAllEntities()
         {
-            return _entityMetadata.Values;
+            lock (_allEntitiesLock)
+            {
+                if (_allEntitiesUnavailable && _allEntitiesCache == null)
+                {
+                    _allEntitiesCache = Array.Empty<EntityMetadataInfo>();
+                    _allEntitiesUnavailable = false;
+
+                    _allEntitiesLoad = Task.Run(() =>
+                    {
+                        var properties = new MetadataPropertiesExpression(
+                            nameof(EntityMetadata.LogicalName),
+                            nameof(EntityMetadata.DisplayName),
+                            nameof(EntityMetadata.Description),
+                            nameof(EntityMetadata.IsArchivalEnabled),
+                            nameof(EntityMetadata.IsRetentionEnabled),
+                            nameof(EntityMetadata.ObjectTypeCode),
+                            nameof(EntityMetadata.DataProviderId));
+
+                        _allEntitiesCache = ((RetrieveMetadataChangesResponse)_org.Execute(new RetrieveMetadataChangesRequest
+                        {
+                            Query = new EntityQueryExpression
+                            {
+                                Properties = properties
+                            }
+                        })).EntityMetadata
+                        .Select(e => EntityMetadataInfo.FromEntityMetadata(e))
+                        .ToArray();
+                    });
+
+                    _ = _allEntitiesLoad.ContinueWith(task =>
+                    {
+                        if (task.IsFaulted)
+                        {
+                            lock (_allEntitiesLock)
+                            {
+                                _allEntitiesCache = null;
+                                _allEntitiesUnavailable = true;
+                            }
+                        }
+                    }, TaskScheduler.Default);
+                }
+
+                return _allEntitiesCache ?? Array.Empty<EntityMetadataInfo>();
+            }
+        }
+
+        public async Task EnsureAllEntitiesLoadedAsync()
+        {
+            Task load;
+            lock (_allEntitiesLock)
+            {
+                GetAllEntities();
+                load = _allEntitiesLoad;
+            }
+
+            if (load != null)
+                await load.ConfigureAwait(false);
         }
 
         /// <inheritdoc/>
