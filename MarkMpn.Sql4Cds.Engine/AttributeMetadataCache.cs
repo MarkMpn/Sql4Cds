@@ -30,6 +30,7 @@ namespace MarkMpn.Sql4Cds.Engine
         private readonly IDictionary<string, Exception> _invalidEntities;
         private readonly Lazy<string[]> _recycleBinEntities;
         private readonly Lazy<Task<string[]>> _recycleBinLoad;
+        private readonly Lazy<int> _labelLanguageCode;
 
         /// <summary>
         /// Creates a new <see cref="AttributeMetadataCache"/>
@@ -47,6 +48,7 @@ namespace MarkMpn.Sql4Cds.Engine
             _attributeTextLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
             _otcMetadata = new ConcurrentDictionary<int, EntityTypeMetadataInfo>();
             _invalidEntities = new ConcurrentDictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
+            _labelLanguageCode = new Lazy<int>(GetLabelLanguageCode);
             _recycleBinEntities = new Lazy<string[]>(() =>
             {
                 // Check the recyclebinconfig entity exists
@@ -310,6 +312,10 @@ namespace MarkMpn.Sql4Cds.Engine
                             nameof(EntityMetadata.Attributes)
                         }
                     },
+                    LabelQuery = new LabelQueryExpression
+                    {
+                        FilterLanguages = { _labelLanguageCode.Value }
+                    },
                     AttributeQuery = new AttributeQueryExpression
                     {
                         Properties = new MetadataPropertiesExpression
@@ -341,6 +347,54 @@ namespace MarkMpn.Sql4Cds.Engine
 
             _attributeTextMetadata[logicalName] = result;
             return result;
+        }
+
+        private int GetLabelLanguageCode()
+        {
+            try
+            {
+                var userLanguage = _org.RetrieveMultiple(new FetchExpression(@"
+                    <fetch top='1'>
+                      <entity name='usersettings'>
+                        <attribute name='uilanguageid' />
+                        <filter>
+                          <condition attribute='systemuserid' operator='eq-userid' />
+                        </filter>
+                      </entity>
+                    </fetch>"));
+
+                var uiLanguageId = userLanguage.Entities
+                    .Select(entity => entity.GetAttributeValue<int?>("uilanguageid"))
+                    .FirstOrDefault(language => language != null);
+
+                if (uiLanguageId != null)
+                    return uiLanguageId.Value;
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                var orgLanguage = _org.RetrieveMultiple(new FetchExpression(@"
+                    <fetch top='1'>
+                      <entity name='organization'>
+                        <attribute name='languagecode' />
+                      </entity>
+                    </fetch>"));
+
+                var languageCode = orgLanguage.Entities
+                    .Select(entity => entity.GetAttributeValue<int?>("languagecode"))
+                    .FirstOrDefault(language => language != null);
+
+                if (languageCode != null)
+                    return languageCode.Value;
+            }
+            catch
+            {
+            }
+
+            return 1033;
         }
 
         public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
