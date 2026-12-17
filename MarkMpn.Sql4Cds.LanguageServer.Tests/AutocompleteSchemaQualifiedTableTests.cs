@@ -85,6 +85,48 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 return false;
             }
 
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+            {
+                var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                if (entityMetadata == null)
+                    throw new KeyNotFoundException(logicalName);
+
+                return (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+            }
+
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+            {
+                var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                if (entityMetadata == null)
+                {
+                    metadata = null;
+                    return false;
+                }
+
+                metadata = (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+                return true;
+            }
+
             public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
             {
                 var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));

@@ -8805,6 +8805,18 @@ WHERE a.accountid = '9B8AAC69-EECA-497A-99AB-C65B9E702D89'";
                 return _cache.TryGetEntity(logicalName, out metadata);
             }
 
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+            {
+                _log($"{nameof(GetAttributeTextMetadata)} {logicalName}");
+                return _cache.GetAttributeTextMetadata(logicalName);
+            }
+
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+            {
+                _log($"{nameof(TryGetAttributeTextMetadata)} {logicalName}");
+                return _cache.TryGetAttributeTextMetadata(logicalName, out metadata);
+            }
+
             public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
             {
                 _log($"{nameof(TryGetRelationships)} {logicalName}");

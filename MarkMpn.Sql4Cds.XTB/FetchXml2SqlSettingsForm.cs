@@ -212,6 +212,44 @@ namespace MarkMpn.Sql4Cds.XTB
                 return false;
             }
 
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+            {
+                if (!_cache.TryGetValue(logicalName, out var entityMetadata))
+                    throw new KeyNotFoundException(logicalName);
+
+                return (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+            }
+
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+            {
+                if (!_cache.TryGetValue(logicalName, out var entityMetadata))
+                {
+                    metadata = null;
+                    return false;
+                }
+
+                metadata = (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+                return true;
+            }
+
             public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
             {
                 if (_cache.TryGetValue(logicalName, out var entityMetadata))

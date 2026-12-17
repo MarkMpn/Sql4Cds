@@ -441,7 +441,7 @@ namespace MarkMpn.Sql4Cds.Engine
                                     if (tableName == "solutioncomponent")
                                         attributes = metadata.Attributes.Where(a => a.LogicalName == "objectid" || a.LogicalName == "componenttype" || a.LogicalName == "solutionid" || a.LogicalName == "rootcomponentbehavior");
 
-                                    return FilterList(attributes.SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, true, instance)).OrderBy(a => a), currentWord);
+                                return FilterList(attributes.SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, true, instance, instance.Metadata)).OrderBy(a => a), currentWord);
                                 }
                             }
                         }
@@ -465,14 +465,14 @@ namespace MarkMpn.Sql4Cds.Engine
                                         if (instance.MessageCache.TryGetValue(messageName, out var message) &&
                                             message.IsValidAsTableValuedFunction())
                                         {
-                                            return FilterList(GetMessageOutputAttributes(message, instance).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, false, instance)).OrderBy(a => a), currentWord);
+                                            return FilterList(GetMessageOutputAttributes(message, instance).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, false, instance, instance.Metadata)).OrderBy(a => a), currentWord);
                                         }
                                     }
                                     else
                                     {
                                         // Table
                                         if (instance.Metadata.TryGetEntity((schemaName == "metadata" ? "metadata." : "") + tableName, out var metadata))
-                                            return FilterList(metadata.Attributes.Where(a => a.IsValidForRead != false && a.AttributeOf == null).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, false, instance)).OrderBy(a => a), currentWord);
+                                            return FilterList(metadata.Attributes.Where(a => a.IsValidForRead != false && a.AttributeOf == null).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, false, instance, instance.Metadata)).OrderBy(a => a), currentWord);
                                     }
                                 }
                             }
@@ -517,7 +517,7 @@ namespace MarkMpn.Sql4Cds.Engine
                                 {
                                     attributeFilter = a => a.IsValidForCreate != false && a.AttributeOf == null;
                                 }
-                                return FilterList(metadata.Attributes.Where(attributeFilter).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, true, instance)).OrderBy(a => a), currentWord);
+                                return FilterList(metadata.Attributes.Where(attributeFilter).SelectMany(a => AttributeAutocompleteItem.CreateList(a, currentLength, true, instance, instance.Metadata)).OrderBy(a => a), currentWord);
                             }
                         }
                         else
@@ -589,7 +589,7 @@ namespace MarkMpn.Sql4Cds.Engine
                                 }
                             }
 
-                            items.AddRange(attributes.Where(a => a.IsValidForRead != false && a.AttributeOf == null).GroupBy(x => x.LogicalName).Where(g => g.Count() == 1).SelectMany(g => AttributeAutocompleteItem.CreateList(g.Single(), currentLength, false, instance)));
+                            items.AddRange(attributes.Where(a => a.IsValidForRead != false && a.AttributeOf == null).GroupBy(x => x.LogicalName).Where(g => g.Count() == 1).SelectMany(g => AttributeAutocompleteItem.CreateList(g.Single(), currentLength, false, instance, instance.Metadata)));
 
                             items.AddRange(typeof(SqlFunctions).GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public).Select(m => new FunctionAutocompleteItem(m, currentLength)));
 
@@ -1654,6 +1654,7 @@ namespace MarkMpn.Sql4Cds.Engine
         {
             private readonly EntityMetadataInfo _rhs;
             private readonly AttributeMetadata _attribute;
+            private readonly AttributeTextMetadataInfo _attributeText;
             private readonly string _lhs;
             private readonly IAttributeMetadataCache _metadata;
 
@@ -1663,7 +1664,12 @@ namespace MarkMpn.Sql4Cds.Engine
                 _lhs = relationship.ReferencedEntity;
 
                 if (!oneToMany && metadata.TryGetEntity(relationship.ReferencingEntity, out _rhs))
+                {
                     _attribute = _rhs.Attributes.SingleOrDefault(a => a.LogicalName == relationship.ReferencingAttribute);
+
+                    if (_attribute != null && metadata.TryGetAttributeTextMetadata(_rhs.LogicalName, out var attributeTextMetadata))
+                        attributeTextMetadata.TryGetValue(_attribute.LogicalName, out _attributeText);
+                }
 
                 _metadata = metadata;
             }
@@ -1673,7 +1679,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 get
                 {
                     if (_attribute != null)
-                        return _attribute.DisplayName?.UserLocalizedLabel?.Label;
+                        return _attributeText?.DisplayName?.UserLocalizedLabel?.Label;
 
                     return _rhs?.DisplayName?.UserLocalizedLabel?.Label;
                 }
@@ -1684,7 +1690,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 get
                 {
                     if (_attribute != null)
-                        return _attribute.Description?.UserLocalizedLabel?.Label;
+                        return _attributeText?.Description?.UserLocalizedLabel?.Label;
 
                     return _rhs?.Description?.UserLocalizedLabel?.Label;
                 }
@@ -1706,33 +1712,37 @@ namespace MarkMpn.Sql4Cds.Engine
         {
             private readonly AttributeMetadata _attribute;
             private readonly string _virtualSuffix;
+            private readonly IAttributeMetadataCache _metadata;
+            private AttributeTextMetadataInfo _attributeText;
+            private bool _attributeTextLoaded;
 
-            public AttributeAutocompleteItem(AttributeMetadata attribute, int replaceLength, string virtualSuffix = null) : base(attribute.LogicalName + virtualSuffix, replaceLength, virtualSuffix == null ? AutocompleteItemKind.Attribute : AutocompleteItemKind.VirtualAttribute)
+            public AttributeAutocompleteItem(AttributeMetadata attribute, int replaceLength, IAttributeMetadataCache metadata, string virtualSuffix = null) : base(attribute.LogicalName + virtualSuffix, replaceLength, virtualSuffix == null ? AutocompleteItemKind.Attribute : AutocompleteItemKind.VirtualAttribute)
             {
                 _attribute = attribute;
                 _virtualSuffix = virtualSuffix;
+                _metadata = metadata;
             }
 
-            public static IEnumerable<AttributeAutocompleteItem> CreateList(AttributeMetadata attribute, int replaceLength, bool writeable, DataSource dataSource)
+            public static IEnumerable<AttributeAutocompleteItem> CreateList(AttributeMetadata attribute, int replaceLength, bool writeable, DataSource dataSource, IAttributeMetadataCache metadata)
             {
-                yield return new AttributeAutocompleteItem(attribute, replaceLength);
+                yield return new AttributeAutocompleteItem(attribute, replaceLength, metadata);
 
                 foreach (var virtualAttr in attribute.GetVirtualAttributes(dataSource, writeable))
-                    yield return new AttributeAutocompleteItem(attribute, replaceLength, virtualAttr.Suffix);
+                    yield return new AttributeAutocompleteItem(attribute, replaceLength, metadata, virtualAttr.Suffix);
             }
 
             public override AttributeTypeCode? AttributeType => _attribute.AttributeType;
 
             public override string ToolTipTitle
             {
-                get => _attribute.DisplayName?.UserLocalizedLabel?.Label;
+                get => GetAttributeText()?.DisplayName?.UserLocalizedLabel?.Label;
             }
 
             public override string ToolTipText
             {
                 get
                 {
-                    var description = _attribute.Description?.UserLocalizedLabel?.Label;
+                    var description = GetAttributeText()?.Description?.UserLocalizedLabel?.Label;
 
                     if (_virtualSuffix == "name")
                         description += $"\r\n\r\nThis attribute holds the display name of the {_attribute.LogicalName} field";
@@ -1747,6 +1757,23 @@ namespace MarkMpn.Sql4Cds.Engine
 
                     return description;
                 }
+            }
+
+            private AttributeTextMetadataInfo GetAttributeText()
+            {
+                if (_attributeTextLoaded)
+                    return _attributeText;
+
+                _attributeTextLoaded = true;
+
+                if (_metadata != null &&
+                    !String.IsNullOrEmpty(_attribute.EntityLogicalName) &&
+                    _metadata.TryGetAttributeTextMetadata(_attribute.EntityLogicalName, out var attributeTextMetadata))
+                {
+                    attributeTextMetadata.TryGetValue(_attribute.LogicalName, out _attributeText);
+                }
+
+                return _attributeText;
             }
         }
 

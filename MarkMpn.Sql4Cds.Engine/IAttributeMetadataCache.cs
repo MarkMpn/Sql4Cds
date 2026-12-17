@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Metadata;
 
 namespace MarkMpn.Sql4Cds.Engine
@@ -64,6 +65,27 @@ namespace MarkMpn.Sql4Cds.Engine
         string[] TryGetRecycleBinEntities();
 
         /// <summary>
+        /// Gets the display name and description text for each attribute on the specified entity.
+        /// </summary>
+        /// <param name="logicalName">The logical name of the entity to get attribute text metadata for</param>
+        /// <returns>A dictionary keyed by attribute logical name</returns>
+        IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName);
+
+        /// <summary>
+        /// Gets the display name and description text for each attribute on the specified entity if it's already available in the cache.
+        /// </summary>
+        /// <param name="logicalName">The logical name of the entity to get attribute text metadata for</param>
+        /// <param name="metadata">The cached attribute text metadata dictionary</param>
+        /// <returns><c>true</c> if the metadata was available in the cache, or <c>false</c> otherwise</returns>
+        /// <remarks>
+        /// If the data is not available in the cache, this method will return <c>false</c> and the <paramref name="metadata"/>
+        /// parameter will be set to <c>null</c>. It will also start a background task to load the metadata so it may be available
+        /// on later attempts.
+        /// </remarks>
+        bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata);
+
+
+        /// <summary>
         /// Gets the relationship metadata cache.
         /// </summary>
         IRelationshipMetadataCache Relationships { get; }
@@ -92,5 +114,15 @@ namespace MarkMpn.Sql4Cds.Engine
         /// parameter will be set to <c>null</c>. It may also start a background task to load the metadata.
         /// </remarks>
         bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata);
+    }
+
+    /// <summary>
+    /// A lightweight view of text metadata for an attribute.
+    /// </summary>
+    public class AttributeTextMetadataInfo
+    {
+        public Label DisplayName { get; set; }
+
+        public Label Description { get; set; }
     }
 }

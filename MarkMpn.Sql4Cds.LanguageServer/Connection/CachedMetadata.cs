@@ -24,9 +24,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         private readonly Lazy<string> _version;
         private readonly ConcurrentDictionary<string, Lazy<EntityMetadataInfo>> _lazyEntities = new ConcurrentDictionary<string, Lazy<EntityMetadataInfo>>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, Lazy<EntityRelationshipMetadataInfo>> _lazyRelationships = new ConcurrentDictionary<string, Lazy<EntityRelationshipMetadataInfo>>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>> _lazyAttributeTextMetadata = new ConcurrentDictionary<string, Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<int, Lazy<EntityTypeMetadataInfo>> _lazyEntityTypes = new ConcurrentDictionary<int, Lazy<EntityTypeMetadataInfo>>();
         private readonly Dictionary<string, Task> _entityLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Task> _relationshipLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task> _attributeTextLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
         private readonly object _backgroundLoadLock = new object();
         private readonly SemaphoreSlim _backgroundLoader = new SemaphoreSlim(1);
         private readonly object _autocompleteLock = new object();
@@ -115,6 +117,46 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             return false;
         }
 
+        public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+        {
+            return GetLazyAttributeTextMetadata("name:" + logicalName.ToLowerInvariant() + ":attributetext", () => LoadAttributeTextMetadata(logicalName));
+        }
+
+        public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+        {
+            var key = "name:" + logicalName.ToLowerInvariant() + ":attributetext";
+            var entry = GetLazyAttributeTextMetadataEntry(key, () => LoadAttributeTextMetadata(logicalName));
+
+            if (entry.IsValueCreated)
+            {
+                lock (_backgroundLoadLock)
+                    _attributeTextLoading.Remove(logicalName);
+
+                metadata = entry.Value;
+                return true;
+            }
+
+            lock (_backgroundLoadLock)
+            {
+                if (!_attributeTextLoading.TryGetValue(logicalName, out var load) || load.IsCompleted)
+                {
+                    if (_persistentMetadataCache.TryGetLazyMetadata(_orgId, () => _version.Value, key, 1, out metadata))
+                    {
+                        var cached = metadata;
+                        var diskEntry = new Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(() => cached, LazyThreadSafetyMode.ExecutionAndPublication);
+                        _ = diskEntry.Value;
+                        _lazyAttributeTextMetadata[key] = diskEntry;
+                        return true;
+                    }
+
+                    _attributeTextLoading[logicalName] = LoadLazyAttributeTextMetadataAsync(logicalName);
+                }
+            }
+
+            metadata = null;
+            return false;
+        }
+
         public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
         {
             if (TryGetRelationshipInternal(logicalName, out metadata))
@@ -129,6 +171,23 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             get
             {
                 return GetLazyRelationship("name:" + logicalName.ToLowerInvariant() + ":relationships", () => LoadRelationships(logicalName));
+            }
+        }
+
+        private async Task LoadLazyAttributeTextMetadataAsync(string logicalName)
+        {
+            await _backgroundLoader.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _ = GetLazyAttributeTextMetadata("name:" + logicalName.ToLowerInvariant() + ":attributetext", () => LoadAttributeTextMetadata(logicalName));
+            }
+            catch (Exception ex)
+            {
+                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + ":attributetext", ex);
+            }
+            finally
+            {
+                _backgroundLoader.Release();
             }
         }
 
@@ -246,8 +305,6 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                             {
                                 nameof(AttributeMetadata.LogicalName),
                                 nameof(AttributeMetadata.AttributeOf),
-                                nameof(AttributeMetadata.DisplayName),
-                                nameof(AttributeMetadata.Description),
                                 nameof(AttributeMetadata.AttributeType),
                                 nameof(AttributeMetadata.IsValidForUpdate),
                                 nameof(AttributeMetadata.IsValidForCreate),
@@ -323,6 +380,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             return EntityRelationshipMetadataInfo.FromEntityMetadata(metadataChanges.EntityMetadata[0]);
         }
 
+        private IReadOnlyDictionary<string, AttributeTextMetadataInfo> LoadAttributeTextMetadata(string logicalName)
+        {
+            return _defaultCache.GetAttributeTextMetadata(logicalName);
+        }
+
         public string[] RecycleBinEntities
         {
             get
@@ -331,6 +393,27 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                 lock (_backgroundLoadLock)
                     entities = _recycleBinEntities;
                 return entities.Value;
+            }
+        }
+
+        private Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> GetLazyAttributeTextMetadataEntry(string key, Func<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> load)
+        {
+            return _lazyAttributeTextMetadata.GetOrAdd(key, _ => new Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, key, 1, load),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        }
+
+        private IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetLazyAttributeTextMetadata(string key, Func<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> load)
+        {
+            var entry = GetLazyAttributeTextMetadataEntry(key, load);
+            try
+            {
+                return entry.Value;
+            }
+            catch
+            {
+                _lazyAttributeTextMetadata.TryRemove(key, out _);
+                throw;
             }
         }
 

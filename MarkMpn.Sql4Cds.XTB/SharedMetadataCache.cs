@@ -119,6 +119,54 @@ namespace MarkMpn.Sql4Cds.XTB
             return false;
         }
 
+        public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+        {
+            if (!CacheReady)
+                return _innerCache.GetAttributeTextMetadata(logicalName);
+
+            LoadCache();
+
+            if (!_entitiesByName.TryGetValue(logicalName, out var entityMetadata))
+                throw new FaultException($"Unknown table {logicalName}");
+
+            return (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                .Where(a => a.LogicalName != null)
+                .ToDictionary(
+                    a => a.LogicalName,
+                    a => new AttributeTextMetadataInfo
+                    {
+                        DisplayName = a.DisplayName,
+                        Description = a.Description
+                    },
+                    StringComparer.OrdinalIgnoreCase);
+        }
+
+        public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+        {
+            if (!CacheReady)
+                return _innerCache.TryGetAttributeTextMetadata(logicalName, out metadata);
+
+            LoadCache();
+
+            if (_entitiesByName.TryGetValue(logicalName, out var entityMetadata))
+            {
+                metadata = (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+                return true;
+            }
+
+            metadata = null;
+            return false;
+        }
+
         /// <inheritdoc />
         public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using FakeXrmEasy.Extensions;
 using MarkMpn.Sql4Cds.Engine;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -178,8 +179,10 @@ WHERE  b.name = '';";
         {
             var account = _localDataSource.Metadata["account"];
             SetDisplayName(account, "Account", "name", "Account Name");
+            SetAttributeDisplayNameInContext("account", "name", "Account Name");
             var contact = _localDataSource.Metadata["contact"];
             SetDisplayName(contact, "Contact", "fullname", "Full Name");
+            SetAttributeDisplayNameInContext("contact", "fullname", "Full Name");
             var dataSources = _localDataSources;
 
             var original = @"SELECT
@@ -224,6 +227,15 @@ FROM   account AS a
             var attribute = entity.Attributes.Single(a => a.LogicalName == attributeName);
             attribute.DisplayName = new Microsoft.Xrm.Sdk.Label(attributeDisplayName, 1033);
             attribute.DisplayName.UserLocalizedLabel = attribute.DisplayName.LocalizedLabels[0];
+        }
+
+        private void SetAttributeDisplayNameInContext(string entityName, string attributeName, string attributeDisplayName)
+        {
+            var metadata = _context.CreateMetadataQuery().Single(e => e.LogicalName == entityName);
+            var attribute = metadata.Attributes.Single(a => a.LogicalName == attributeName);
+            attribute.DisplayName = new Microsoft.Xrm.Sdk.Label(attributeDisplayName, 1033);
+            attribute.DisplayName.UserLocalizedLabel = attribute.DisplayName.LocalizedLabels[0];
+            _context.SetEntityMetadata(metadata);
         }
     }
 }

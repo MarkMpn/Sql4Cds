@@ -368,6 +368,45 @@ namespace MarkMpn.Sql4Cds.Engine
             return _inner.TryGetEntity(logicalName, out metadata);
         }
 
+        public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+        {
+            if (_customMetadata.TryGetValue(logicalName, out var customMetadata))
+            {
+                return customMetadata.Attributes
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+            }
+
+            return _inner.GetAttributeTextMetadata(logicalName);
+        }
+
+        public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+        {
+            if (_customMetadata.TryGetValue(logicalName, out var customMetadata))
+            {
+                metadata = customMetadata.Attributes
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+                return true;
+            }
+
+            return _inner.TryGetAttributeTextMetadata(logicalName, out metadata);
+        }
+
         /// <inheritdoc/>
         public string[] RecycleBinEntities => _inner.RecycleBinEntities;
 

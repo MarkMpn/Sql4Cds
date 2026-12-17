@@ -246,6 +246,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             public EntityTypeMetadataInfo this[int otc] => throw new NotSupportedException();
             public string[] RecycleBinEntities => throw new NotSupportedException();
             public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata) => throw new NotSupportedException();
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName) => throw new NotSupportedException();
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata) => throw new NotSupportedException();
             public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata) => throw new NotSupportedException();
             public string[] TryGetRecycleBinEntities() => throw new NotSupportedException();
         }

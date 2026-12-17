@@ -24,6 +24,8 @@ namespace MarkMpn.Sql4Cds.Engine
         private readonly ConcurrentDictionary<string, byte> _entityLoading;
         private readonly IDictionary<string, EntityRelationshipMetadataInfo> _relationshipMetadata;
         private readonly ConcurrentDictionary<string, byte> _relationshipLoading;
+        private readonly IDictionary<string, IReadOnlyDictionary<string, AttributeTextMetadataInfo>> _attributeTextMetadata;
+        private readonly ConcurrentDictionary<string, byte> _attributeTextLoading;
         private readonly IDictionary<int, EntityTypeMetadataInfo> _otcMetadata;
         private readonly IDictionary<string, Exception> _invalidEntities;
         private readonly Lazy<string[]> _recycleBinEntities;
@@ -41,6 +43,8 @@ namespace MarkMpn.Sql4Cds.Engine
             _entityLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
             _relationshipMetadata = new ConcurrentDictionary<string, EntityRelationshipMetadataInfo>(StringComparer.OrdinalIgnoreCase);
             _relationshipLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            _attributeTextMetadata = new ConcurrentDictionary<string, IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(StringComparer.OrdinalIgnoreCase);
+            _attributeTextLoading = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
             _otcMetadata = new ConcurrentDictionary<int, EntityTypeMetadataInfo>();
             _invalidEntities = new ConcurrentDictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
             _recycleBinEntities = new Lazy<string[]>(() =>
@@ -149,8 +153,6 @@ namespace MarkMpn.Sql4Cds.Engine
                                     {
                                         nameof(AttributeMetadata.LogicalName),
                                         nameof(AttributeMetadata.AttributeOf),
-                                        nameof(AttributeMetadata.DisplayName),
-                                        nameof(AttributeMetadata.Description),
                                         nameof(AttributeMetadata.AttributeType),
                                         nameof(AttributeMetadata.IsValidForUpdate),
                                         nameof(AttributeMetadata.IsValidForCreate),
@@ -281,6 +283,78 @@ namespace MarkMpn.Sql4Cds.Engine
                 OnMetadataLoading(new MetadataLoadingEventArgs(logicalName, task));
             }
 
+            return false;
+        }
+
+        public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+        {
+            if (_attributeTextMetadata.TryGetValue(logicalName, out var cached))
+                return cached;
+
+            var metadataChanges = (RetrieveMetadataChangesResponse)_org.Execute(new RetrieveMetadataChangesRequest
+            {
+                Query = new EntityQueryExpression
+                {
+                    Criteria = new MetadataFilterExpression
+                    {
+                        Conditions =
+                        {
+                            new MetadataConditionExpression(nameof(EntityMetadata.LogicalName), MetadataConditionOperator.Equals, logicalName.ToLowerInvariant())
+                        }
+                    },
+                    Properties = new MetadataPropertiesExpression
+                    {
+                        PropertyNames =
+                        {
+                            nameof(EntityMetadata.LogicalName),
+                            nameof(EntityMetadata.Attributes)
+                        }
+                    },
+                    AttributeQuery = new AttributeQueryExpression
+                    {
+                        Properties = new MetadataPropertiesExpression
+                        {
+                            PropertyNames =
+                            {
+                                nameof(AttributeMetadata.LogicalName),
+                                nameof(AttributeMetadata.DisplayName),
+                                nameof(AttributeMetadata.Description)
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (metadataChanges.EntityMetadata.Count == 0)
+                throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault { Message = "Unknown entity " + logicalName, ErrorCode = unchecked((int)0x80041102) });
+
+            var result = metadataChanges.EntityMetadata[0].Attributes
+                .Where(a => a.LogicalName != null)
+                .ToDictionary(
+                    a => a.LogicalName,
+                    a => new AttributeTextMetadataInfo
+                    {
+                        DisplayName = a.DisplayName,
+                        Description = a.Description
+                    },
+                    StringComparer.OrdinalIgnoreCase);
+
+            _attributeTextMetadata[logicalName] = result;
+            return result;
+        }
+
+        public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+        {
+            if (_attributeTextMetadata.TryGetValue(logicalName, out metadata))
+                return true;
+
+            if (!_loading.ContainsKey(logicalName) && _attributeTextLoading.TryAdd(logicalName, 0))
+            {
+                var task = Task.Run(() => GetAttributeTextMetadata(logicalName));
+                OnMetadataLoading(new MetadataLoadingEventArgs(logicalName, task));
+            }
+
+            metadata = null;
             return false;
         }
 

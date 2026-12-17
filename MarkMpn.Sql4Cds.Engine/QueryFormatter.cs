@@ -98,9 +98,9 @@ namespace MarkMpn.Sql4Cds.Engine
                     options.DataSources.TryGetValue(server, out var dataSource) &&
                     dataSource.Metadata.TryGetEntity(table, out var metadata))
                 {
-                    var attribute = metadata.Attributes.SingleOrDefault(a => a.LogicalName.Equals(column, StringComparison.OrdinalIgnoreCase));
+                    var attributeText = dataSource.Metadata.GetAttributeTextMetadata(table);
 
-                    if (attribute?.DisplayName?.UserLocalizedLabel?.Label != null)
+                    if (attributeText.TryGetValue(column, out var attribute) && attribute?.DisplayName?.UserLocalizedLabel?.Label != null)
                     {
                         var alias = attribute.DisplayName.UserLocalizedLabel.Label;
 
