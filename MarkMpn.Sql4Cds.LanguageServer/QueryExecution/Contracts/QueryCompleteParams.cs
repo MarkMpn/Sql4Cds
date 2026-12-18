@@ -1,5 +1,4 @@
 ﻿using System;
-using Microsoft.VisualStudio.LanguageServer.Protocol;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
@@ -14,10 +13,5 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
         /// Summaries of the result sets that were returned with the query
         /// </summary>
         public BatchSummary[] BatchSummaries { get; set; }
-    }
-
-    public class QueryCompleteEvent
-    {
-        public static readonly LspNotification<QueryCompleteParams> Type = new LspNotification<QueryCompleteParams>("query/complete");
     }
 }

@@ -252,7 +252,7 @@ namespace MarkMpn.Sql4Cds.XTB
 
             public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
             {
-                if (_cache.TryGetValue(logicalName, out var entityMetadata))
+                if (_cache.TryGetValue(logicalName, out _))
                 {
                     metadata = new EntityRelationshipMetadataInfo();
                     return true;

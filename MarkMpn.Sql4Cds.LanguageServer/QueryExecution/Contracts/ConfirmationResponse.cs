@@ -1,5 +1,4 @@
 ﻿using System;
-using Microsoft.VisualStudio.LanguageServer.Protocol;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
@@ -15,11 +14,5 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
         No,
         Yes,
         All
-    }
-
-    public class ConfirmationResponse
-    {
-        public const string MessageName = "sql4cds/confirm";
-        public static readonly LspNotification<ConfirmationResponseParams> Type = new LspNotification<ConfirmationResponseParams>(MessageName);
     }
 }

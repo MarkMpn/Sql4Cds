@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
     /// <summary>
     /// Connect request mapping entry 
     /// </summary>
-    public class ConnectionRequest
+    static class ConnectionRequest
     {
         public const string MessageName = "connection/connect";
 

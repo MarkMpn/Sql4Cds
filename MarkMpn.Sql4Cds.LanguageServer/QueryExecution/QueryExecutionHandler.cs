@@ -61,7 +61,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
             lsp.AddHandler(QueryCancelRequest.Type, HandleQueryCancel);
             lsp.AddHandler(QueryExecutionPlanRequest.Type, HandleQueryExecutionPlan);
             lsp.AddHandler(QueryDisposeRequest.Type, HandleQueryDispose);
-            lsp.AddHandler(ConfirmationResponse.Type, HandleConfirmation);
+            lsp.AddHandler(ConfirmationResponseNotification.Type, HandleConfirmation);
             lsp.AddHandler(ExportRequests.CsvType, HandleExportCsv);
             lsp.AddHandler(ExportRequests.ExcelType, HandleExportExcel);
             lsp.AddHandler(ExportRequests.JsonType, HandleExportJson);
@@ -340,18 +340,18 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                                 };
                                 resultSets.Add(resultSet);
 
-                                events.NotifyAsync(ResultSetAvailableEvent.Type, new ResultSetAvailableEventParams
+                                events.NotifyAsync(ResultSetAvailableNotification.Type, new ResultSetAvailableEventParams
                                 {
                                     OwnerUri = request.OwnerUri,
                                     ResultSetSummary = resultSet,
                                 }).ConfigureAwait(false).GetAwaiter().GetResult();
-                                events.NotifyAsync(ResultSetUpdatedEvent.Type, new ResultSetUpdatedEventParams
+                                events.NotifyAsync(ResultSetUpdatedNotification.Type, new ResultSetUpdatedEventParams
                                 {
                                     OwnerUri = request.OwnerUri,
                                     ResultSetSummary = resultSet,
                                     ExecutionPlans = new List<ExecutionPlanGraph> { ConvertExecutionPlan(stmt.Statement, true) }
                                 }).ConfigureAwait(false).GetAwaiter().GetResult();
-                                events.NotifyAsync(ResultSetCompleteEvent.Type, new ResultSetCompleteEventParams
+                                events.NotifyAsync(ResultSetCompleteNotification.Type, new ResultSetCompleteEventParams
                                 {
                                     OwnerUri = request.OwnerUri,
                                     ResultSetSummary = resultSet,
@@ -398,7 +398,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                                 resultSetInProgress = resultSet;
                                 resultSets.Add(resultSet);
 
-                                await events.NotifyAsync(ResultSetAvailableEvent.Type, new ResultSetAvailableEventParams
+                                await events.NotifyAsync(ResultSetAvailableNotification.Type, new ResultSetAvailableEventParams
                                 {
                                     OwnerUri = request.OwnerUri,
                                     ResultSetSummary = resultSet,
@@ -418,7 +418,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                                         resultSet.RowCount == events.InitialRowCount ||
                                         lastUpdateTime < DateTime.UtcNow.AddSeconds(-10))
                                     {
-                                        await events.NotifyAsync(ResultSetUpdatedEvent.Type, new ResultSetUpdatedEventParams
+                                        await events.NotifyAsync(ResultSetUpdatedNotification.Type, new ResultSetUpdatedEventParams
                                         {
                                             OwnerUri = request.OwnerUri,
                                             ResultSetSummary = resultSet,
@@ -430,13 +430,13 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                                 resultSet.Complete = true;
                                 resultSetInProgress = null;
 
-                                await events.NotifyAsync(ResultSetUpdatedEvent.Type, new ResultSetUpdatedEventParams
+                                await events.NotifyAsync(ResultSetUpdatedNotification.Type, new ResultSetUpdatedEventParams
                                 {
                                     OwnerUri = request.OwnerUri,
                                     ResultSetSummary = resultSet,
                                 });
 
-                                await events.NotifyAsync(ResultSetCompleteEvent.Type, new ResultSetCompleteEventParams
+                                await events.NotifyAsync(ResultSetCompleteNotification.Type, new ResultSetCompleteEventParams
                                 {
                                     OwnerUri = request.OwnerUri,
                                     ResultSetSummary = resultSet
@@ -460,18 +460,18 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                         };
                         resultSets.Add(resultSet);
 
-                        await events.NotifyAsync(ResultSetAvailableEvent.Type, new ResultSetAvailableEventParams
+                        await events.NotifyAsync(ResultSetAvailableNotification.Type, new ResultSetAvailableEventParams
                         {
                             OwnerUri = request.OwnerUri,
                             ResultSetSummary = resultSet,
                         });
-                        await events.NotifyAsync(ResultSetUpdatedEvent.Type, new ResultSetUpdatedEventParams
+                        await events.NotifyAsync(ResultSetUpdatedNotification.Type, new ResultSetUpdatedEventParams
                         {
                             OwnerUri = request.OwnerUri,
                             ResultSetSummary = resultSet,
                             ExecutionPlans = cmd.GeneratePlan(false).Select(plan => ConvertExecutionPlan(plan, false)).ToList()
                         });
-                        await events.NotifyAsync(ResultSetCompleteEvent.Type, new ResultSetCompleteEventParams
+                        await events.NotifyAsync(ResultSetCompleteNotification.Type, new ResultSetCompleteEventParams
                         {
                             OwnerUri = request.OwnerUri,
                             ResultSetSummary = resultSet,
@@ -632,7 +632,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                 BatchSummary = batchSummary
             });
 
-            await events.NotifyAsync(QueryCompleteEvent.Type, new QueryCompleteParams
+            await events.NotifyAsync(QueryCompleteNotification.Type, new QueryCompleteParams
             {
                 OwnerUri = request.OwnerUri,
                 BatchSummaries = new[]

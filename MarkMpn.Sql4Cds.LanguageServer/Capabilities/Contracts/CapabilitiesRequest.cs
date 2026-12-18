@@ -7,14 +7,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Capabilities.Contracts
     /// Defines a message that is sent from the client to request
     /// the version of the server.
     /// </summary>
-    public class CapabilitiesRequest
+    static class CapabilitiesRequest
     {
         public const string MessageName = "capabilities/list";
 
-        public static readonly LspRequest<CapabilitiesRequest, CapabilitiesResult> Type = new LspRequest<CapabilitiesRequest, CapabilitiesResult>(MessageName);
-
-        public string HostName { get; set; }
-
-        public string HostVersion { get; set; }
+        public static readonly LspRequest<CapabilitiesParams, CapabilitiesResult> Type = new LspRequest<CapabilitiesParams, CapabilitiesResult>(MessageName);
     }
 }

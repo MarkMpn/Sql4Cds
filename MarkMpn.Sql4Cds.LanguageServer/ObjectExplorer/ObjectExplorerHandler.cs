@@ -80,7 +80,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer
 
             _ = Task.Run(async () =>
             {
-                await _lsp.NotifyAsync(CreateSessionCompleteNotification.Type, new SessionCreatedParameters
+                await _lsp.NotifyAsync(CreateSessionCompleteNotification.Type, new SessionCreatedParams
                 {
                     Success = true,
                     SessionId = session.SessionId,
@@ -107,7 +107,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer
         {
             _connectionManager.Disconnect(request.SessionId);
 
-            _ = _lsp.NotifyAsync(SessionDisconnectedNotification.Type, new SessionDisconnectedParameters
+            _ = _lsp.NotifyAsync(SessionDisconnectedNotification.Type, new SessionDisconnectedParams
             {
                 SessionId = request.SessionId,
                 Success = true,

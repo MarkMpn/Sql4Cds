@@ -14,7 +14,12 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 {
     internal class CachedMetadata : IAttributeMetadataCache, IRelationshipMetadataCache
     {
-        private readonly IOrganizationService _org;
+        private const string PrefixName = "name:";
+        private const string PrefixOtc = "otc:";
+        private const string SuffixEntity = ":entity";
+        private const string SuffixAttributeText = ":attributetext";
+        private const string SuffixRelationships = ":relationships";
+
         private readonly AttributeMetadataCache _defaultCache;
         private volatile bool _cacheUnavailable = true;
         private volatile EntityMetadataInfo[] _autocompleteCache;
@@ -37,7 +42,6 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         public CachedMetadata(IOrganizationService org, PersistentMetadataCache persistentMetadataCache, Guid orgId, string version)
         {
-            _org = org;
             _defaultCache = new AttributeMetadataCache(org);
             _persistentMetadataCache = persistentMetadataCache;
             _orgId = orgId;
@@ -73,7 +77,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         {
             get
             {
-                return GetLazyEntity("name:" + name.ToLowerInvariant() + ":entity", () => _defaultCache[name]);
+                return GetLazyEntity(PrefixName + name.ToLowerInvariant() + SuffixEntity, () => _defaultCache[name]);
             }
         }
 
@@ -89,8 +93,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                 if (loaded != null)
                     return loaded;
 
-                var entry = _lazyEntityTypes.GetOrAdd(otc, _ => new Lazy<EntityTypeMetadataInfo>(
-                    () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, "otc:" + otc, 3, () => _defaultCache[otc]),
+                var entry = _lazyEntityTypes.GetOrAdd(otc, otcInner => new Lazy<EntityTypeMetadataInfo>(
+                    () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, PrefixOtc + otcInner, 3, () => _defaultCache[otcInner]),
                     LazyThreadSafetyMode.ExecutionAndPublication));
 
                 try
@@ -118,12 +122,12 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
         {
-            return GetLazyAttributeTextMetadata("name:" + logicalName.ToLowerInvariant() + ":attributetext", () => LoadAttributeTextMetadata(logicalName));
+            return GetLazyAttributeTextMetadata(PrefixName + logicalName.ToLowerInvariant() + SuffixAttributeText, () => LoadAttributeTextMetadata(logicalName));
         }
 
         public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
         {
-            var key = "name:" + logicalName.ToLowerInvariant() + ":attributetext";
+            var key = PrefixName + logicalName.ToLowerInvariant() + SuffixAttributeText;
             var entry = GetLazyAttributeTextMetadataEntry(key, () => LoadAttributeTextMetadata(logicalName));
 
             if (entry.IsValueCreated)
@@ -169,7 +173,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         {
             get
             {
-                return GetLazyRelationship("name:" + logicalName.ToLowerInvariant() + ":relationships", () => _defaultCache.Relationships[logicalName]);
+                return GetLazyRelationship(PrefixName + logicalName.ToLowerInvariant() + SuffixRelationships, () => _defaultCache.Relationships[logicalName]);
             }
         }
 
@@ -178,11 +182,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             await _backgroundLoader.WaitAsync().ConfigureAwait(false);
             try
             {
-                _ = GetLazyAttributeTextMetadata("name:" + logicalName.ToLowerInvariant() + ":attributetext", () => LoadAttributeTextMetadata(logicalName));
+                _ = GetLazyAttributeTextMetadata(PrefixName + logicalName.ToLowerInvariant() + SuffixAttributeText, () => LoadAttributeTextMetadata(logicalName));
             }
             catch (Exception ex)
             {
-                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + ":attributetext", ex);
+                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + SuffixAttributeText, ex);
             }
             finally
             {
@@ -192,7 +196,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         private bool TryGetEntityInternal(string logicalName, out EntityMetadataInfo metadata)
         {
-            var key = "name:" + logicalName.ToLowerInvariant() + ":entity";
+            var key = PrefixName + logicalName.ToLowerInvariant() + SuffixEntity;
             var entry = GetLazyEntry(key, () => _defaultCache[logicalName]);
 
             if (entry.IsValueCreated)
@@ -229,7 +233,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         private bool TryGetRelationshipInternal(string logicalName, out EntityRelationshipMetadataInfo metadata)
         {
-            var key = "name:" + logicalName.ToLowerInvariant() + ":relationships";
+            var key = PrefixName + logicalName.ToLowerInvariant() + SuffixRelationships;
             var entry = GetLazyRelationshipEntry(key, () => _defaultCache.Relationships[logicalName]);
 
             if (entry.IsValueCreated)
@@ -280,8 +284,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         private Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> GetLazyAttributeTextMetadataEntry(string key, Func<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> load)
         {
-            return _lazyAttributeTextMetadata.GetOrAdd(key, _ => new Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(
-                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, key, 1, load),
+            return _lazyAttributeTextMetadata.GetOrAdd(key, keyInner => new Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, keyInner, 1, load),
                 LazyThreadSafetyMode.ExecutionAndPublication));
         }
 
@@ -321,11 +325,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             await _backgroundLoader.WaitAsync().ConfigureAwait(false);
             try
             {
-                _ = GetLazyRelationship("name:" + logicalName.ToLowerInvariant() + ":relationships", () => _defaultCache.Relationships[logicalName]);
+                _ = GetLazyRelationship(PrefixName + logicalName.ToLowerInvariant() + SuffixRelationships, () => _defaultCache.Relationships[logicalName]);
             }
             catch (Exception ex)
             {
-                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + ":relationships", ex);
+                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + SuffixRelationships, ex);
             }
             finally
             {
@@ -335,8 +339,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         private Lazy<EntityMetadataInfo> GetLazyEntry(string key, Func<EntityMetadataInfo> load)
         {
-            return _lazyEntities.GetOrAdd(key, _ => new Lazy<EntityMetadataInfo>(
-                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, key, 4, load),
+            return _lazyEntities.GetOrAdd(key, keyInner => new Lazy<EntityMetadataInfo>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, keyInner, 4, load),
                 LazyThreadSafetyMode.ExecutionAndPublication));
         }
 
@@ -346,7 +350,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             try
             {
                 var entity = entry.Value;
-                _lazyEntities.TryAdd("name:" + entity.LogicalName.ToLowerInvariant() + ":entity", entry);
+                _lazyEntities.TryAdd(PrefixName + entity.LogicalName.ToLowerInvariant() + SuffixEntity, entry);
                 if (entity.ObjectTypeCode != null)
                     _lazyEntityTypes.TryAdd(entity.ObjectTypeCode.Value, new Lazy<EntityTypeMetadataInfo>(() => entity, LazyThreadSafetyMode.ExecutionAndPublication));
                 return entity;
@@ -360,8 +364,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         private Lazy<EntityRelationshipMetadataInfo> GetLazyRelationshipEntry(string key, Func<EntityRelationshipMetadataInfo> load)
         {
-            return _lazyRelationships.GetOrAdd(key, _ => new Lazy<EntityRelationshipMetadataInfo>(
-                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, key, 1, load),
+            return _lazyRelationships.GetOrAdd(key, keyInner => new Lazy<EntityRelationshipMetadataInfo>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, keyInner, 1, load),
                 LazyThreadSafetyMode.ExecutionAndPublication));
         }
 

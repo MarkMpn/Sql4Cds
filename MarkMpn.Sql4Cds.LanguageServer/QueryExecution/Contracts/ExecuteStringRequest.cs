@@ -2,7 +2,7 @@
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
-    public class ExecuteStringRequest
+    static class ExecuteStringRequest
     {
         public const string MessageName = "query/executeString";
 

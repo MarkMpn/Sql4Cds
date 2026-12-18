@@ -2,7 +2,7 @@
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
-    public class SubsetRequest
+    static class SubsetRequest
     {
         public const string MessageName = "query/subset";
 

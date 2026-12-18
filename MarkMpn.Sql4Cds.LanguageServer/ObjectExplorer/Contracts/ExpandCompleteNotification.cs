@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
     /// <summary>
     /// Expand notification mapping entry 
     /// </summary>
-    public class ExpandCompleteNotification
+    static class ExpandCompleteNotification
     {
         public const string MessageName = "objectexplorer/expandCompleted";
 

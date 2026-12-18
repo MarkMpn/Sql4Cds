@@ -161,7 +161,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                         {
                             if (!_resultStates.TryGetValue((finalResult.BatchId, finalResult.Id), out var state) ||
                                 state.RowCount != finalResult.RowCount || state.Complete != finalResult.Complete)
-                                NotifyAsync(ResultSetUpdatedEvent.Type, new ResultSetUpdatedEventParams { OwnerUri = _ownerUri, ResultSetSummary = finalResult }).GetAwaiter().GetResult();
+                                NotifyAsync(ResultSetUpdatedNotification.Type, new ResultSetUpdatedEventParams { OwnerUri = _ownerUri, ResultSetSummary = finalResult }).GetAwaiter().GetResult();
                         }
                     }
                     entry = new JObject

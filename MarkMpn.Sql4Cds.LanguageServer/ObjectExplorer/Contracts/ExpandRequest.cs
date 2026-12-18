@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
     /// <summary>
     /// A request to expand a 
     /// </summary>
-    public class ExpandRequest
+    static class ExpandRequest
     {
         public const string MessageName = "objectexplorer/expand";
 

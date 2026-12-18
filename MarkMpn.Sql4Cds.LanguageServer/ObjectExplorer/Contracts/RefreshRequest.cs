@@ -10,7 +10,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
     /// <summary>
     /// A request to expand a 
     /// </summary>
-    public class RefreshRequest
+    static class RefreshRequest
     {
         /// <summary>
         /// Returns children of a given node as a <see cref="NodeInfo"/> array.

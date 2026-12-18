@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Admin.Contracts
     /// <summary>
     /// Get database info request mapping
     /// </summary>
-    public class GetDatabaseInfoRequest
+    static class GetDatabaseInfoRequest
     {
         public const string MessageName = "admin/getdatabaseinfo";
 
