@@ -1,4 +1,6 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
 {
     /// <summary>
     /// Information returned from a <see cref="CloseSessionRequest"/>.
@@ -16,6 +18,6 @@
         /// Unique ID to use when sending any requests for objects in the
         /// tree under the node
         /// </summary>
-        public string SessionId { get; set; }
+        public Uri SessionId { get; set; }
     }
 }

@@ -1,4 +1,6 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
 {
     /// <summary>
     /// Parameters for the Disconnect Request.
@@ -9,7 +11,7 @@
         /// A URI identifying the owner of the connection. This will most commonly be a file in the workspace
         /// or a virtual file representing an object in a database.
         /// </summary>
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
 
         /// <summary>
         /// The type of connection we are disconnecting. If null, we will disconnect all connections.

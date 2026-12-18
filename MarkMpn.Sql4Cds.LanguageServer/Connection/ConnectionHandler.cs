@@ -12,7 +12,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         private readonly JsonRpc _lsp;
         private readonly ConnectionManager _connectionManager;
         private readonly object _attemptLock = new object();
-        private readonly Dictionary<string, ConnectParams> _attempts = new Dictionary<string, ConnectParams>();
+        private readonly Dictionary<Uri, ConnectParams> _attempts = new Dictionary<Uri, ConnectParams>();
 
         public ConnectionHandler(JsonRpc lsp, ConnectionManager connectionManager)
         {
@@ -23,12 +23,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         public void Initialize(JsonRpc lsp)
         {
             lsp.AddHandler(ConnectionRequest.Type, HandleConnection);
-            lsp.AddHandler(new LspRequest<ConnectParams, bool>("connection/associate"), request =>
-            {
-                if (String.IsNullOrEmpty(request.SourceOwnerUri))
-                    throw new ArgumentException("A registered connection owner is required");
-                return HandleConnection(request);
-            });
+            lsp.AddHandler(ConnectionAssociateRequest.Type, HandleConnection);
             lsp.AddHandler(CancelConnectRequest.Type, HandleCancelConnect);
             lsp.AddHandler(DisconnectRequest.Type, HandleDisconnect);
         }
@@ -38,7 +33,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             lock (_attemptLock) _attempts[request.OwnerUri] = request;
             _ = Task.Run(() =>
             {
-                var pendingOwnerUri = "sql4cds-connect://" + Guid.NewGuid().ToString("N");
+                var pendingOwnerUri = new Uri("sql4cds-connect://" + Guid.NewGuid().ToString("N"));
                 try
                 {
                     // Authenticate on a temporary owner. A superseded or cancelled attempt

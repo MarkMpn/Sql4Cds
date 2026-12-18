@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualStudio.LanguageServer.Protocol;
+﻿using System;
+using Microsoft.VisualStudio.LanguageServer.Protocol;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
 {
@@ -12,7 +13,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
 
     public class GenerateScriptParams
     {
-        public string SessionId { get; set; }
+        public Uri SessionId { get; set; }
 
         public string NodePath { get; set; }
 

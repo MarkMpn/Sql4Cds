@@ -19,6 +19,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
     [DoNotParallelize]
     public class TelemetryTests : FakeXrmEasyTestsBase
     {
+        private static readonly Uri _ownerUri = new Uri("sql4cdS://test");
+
         private Sql4CdsSettings _previousSettings;
         private ITelemetryChannel _previousChannel;
         private RecordingChannel _channel;
@@ -38,7 +40,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             _previousRoleName = ApplicationInsightsTelemetry.Client.Context.Cloud.RoleName;
             _previousRoleInstance = ApplicationInsightsTelemetry.Client.Context.Cloud.RoleInstance;
             _manager._dataSources[_dataSource.Name] = new DataSourceWithInfo(_dataSource.Connection, "https://example.crm.dynamics.com", null, _dataSource.Name);
-            _manager._connectedDataSource["test"] = _dataSource.Name;
+            _manager._connectedDataSource[_ownerUri] = _dataSource.Name;
         }
 
         [TestCleanup]
@@ -55,8 +57,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
         {
             Assert.IsTrue(Sql4CdsSettings.Instance.EnableTelemetry);
             Assert.IsFalse(Sql4CdsSettings.Instance.IncludeDetailedErrorTelemetry);
-            using var connection = _manager.GetConnection("test").Connection;
-            Assert.AreSame(connection, _manager.GetConnection("test").Connection);
+            using var connection = _manager.GetConnection(_ownerUri).Connection;
+            Assert.AreSame(connection, _manager.GetConnection(_ownerUri).Connection);
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT 'private value'";
             var plans = command.GeneratePlan(false);
@@ -75,7 +77,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
         [TestMethod]
         public void ConfigurationDisablesAllReportingIncludingDetailedErrorsAndCanReenableIt()
         {
-            using var connection = _manager.GetConnection("test").Connection;
+            using var connection = _manager.GetConnection(_ownerUri).Connection;
             using var command = connection.CreateCommand();
             Configure(new JObject { ["enableTelemetry"] = false, ["includeDetailedErrorTelemetry"] = true });
             command.CommandText = "SELECT 1";

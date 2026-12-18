@@ -1,11 +1,13 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
     public abstract class ExecuteRequestParamsBase
     {
         /// <summary>
         /// URI for the editor that is asking for the query execute
         /// </summary>
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
 
         public string ExecutionId { get; set; }
 

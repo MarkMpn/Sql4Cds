@@ -1,4 +1,6 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
     /// <summary>
     /// Parameters for a query result subset retrieval request
@@ -8,7 +10,7 @@
         /// <summary>
         /// URI for the file that owns the query to look up the results for
         /// </summary>
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
 
         /// <summary>
         /// Index of the batch to get the results from

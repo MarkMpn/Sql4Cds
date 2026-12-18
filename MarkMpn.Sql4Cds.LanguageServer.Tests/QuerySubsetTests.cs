@@ -16,7 +16,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
     [TestClass]
     public class QuerySubsetTests
     {
-        private const string OwnerUri = "test://query/subset";
+        private static readonly Uri OwnerUri = new Uri("test://query/subset");
         private Sql4CdsSettings _previousSettings;
 
         [TestInitialize]

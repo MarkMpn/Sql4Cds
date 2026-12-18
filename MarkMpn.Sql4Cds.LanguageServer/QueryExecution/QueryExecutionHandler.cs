@@ -36,10 +36,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
         private readonly QueryEventStream _queryEvents;
         private readonly ConnectionManager _connectionManager;
         private readonly TextDocumentManager _documentManager;
-        internal readonly ConcurrentDictionary<string, List<ResultSetSummary>> _resultSets;
-        private readonly ConcurrentDictionary<string, IDbCommand> _commands;
-        private readonly ConcurrentDictionary<string, ManualResetEventSlim> _confirmationEvents;
-        private readonly ConcurrentDictionary<string, ConfirmationResult> _confirmationResults;
+        internal readonly ConcurrentDictionary<Uri, List<ResultSetSummary>> _resultSets;
+        private readonly ConcurrentDictionary<Uri, IDbCommand> _commands;
+        private readonly ConcurrentDictionary<Uri, ManualResetEventSlim> _confirmationEvents;
+        private readonly ConcurrentDictionary<Uri, ConfirmationResult> _confirmationResults;
 
         public QueryExecutionHandler(JsonRpc lsp, ConnectionManager connectionManager, TextDocumentManager documentManager, QueryEventStream queryEvents)
         {
@@ -47,10 +47,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
             _queryEvents = queryEvents;
             _connectionManager = connectionManager;
             _documentManager = documentManager;
-            _resultSets = new ConcurrentDictionary<string, List<ResultSetSummary>>();
-            _commands = new ConcurrentDictionary<string, IDbCommand>();
-            _confirmationEvents = new ConcurrentDictionary<string, ManualResetEventSlim>();
-            _confirmationResults = new ConcurrentDictionary<string, ConfirmationResult>();
+            _resultSets = new ConcurrentDictionary<Uri, List<ResultSetSummary>>();
+            _commands = new ConcurrentDictionary<Uri, IDbCommand>();
+            _confirmationEvents = new ConcurrentDictionary<Uri, ManualResetEventSlim>();
+            _confirmationResults = new ConcurrentDictionary<Uri, ConfirmationResult>();
         }
 
         public void Initialize(JsonRpc lsp)
@@ -555,7 +555,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
 
                     await _lsp.NotifyAsync(Methods.TextDocumentPublishDiagnostics, new PublishDiagnosticParams
                     {
-                        Uri = new Uri(request.OwnerUri),
+                        Uri = request.OwnerUri,
                         Diagnostics = diagnostics.ToArray()
                     });
                 }
@@ -587,7 +587,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
 
                     await _lsp.NotifyAsync(Methods.TextDocumentPublishDiagnostics, new PublishDiagnosticParams
                     {
-                        Uri = new Uri(request.OwnerUri),
+                        Uri = request.OwnerUri,
                         Diagnostics = new[]
                         {
                             new Diagnostic

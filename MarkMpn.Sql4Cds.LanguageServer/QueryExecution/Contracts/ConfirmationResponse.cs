@@ -1,10 +1,11 @@
-﻿using Microsoft.VisualStudio.LanguageServer.Protocol;
+﻿using System;
+using Microsoft.VisualStudio.LanguageServer.Protocol;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
     public class ConfirmationResponseParams
     {
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
 
         public ConfirmationResult Result { get; set; }
     }
