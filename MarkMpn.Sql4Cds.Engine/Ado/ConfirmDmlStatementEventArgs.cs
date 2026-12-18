@@ -17,13 +17,15 @@ namespace MarkMpn.Sql4Cds.Engine
         /// </summary>
         /// <param name="count">The number of records that will be affected</param>
         /// <param name="metadata">The metadata of the entity that will be affected</param>
-        /// <param name="bypassCustomPluginExecution">Indicates if custom plugins will be bypassed by the operation</param>
+        /// <param name="bypassBusinessLogic">Indicates if some business logic will be bypassed by the operation</param>
+        /// <param name="bypassBusinessLogicDescription">A description of the business logic that will be bypassed, if <paramref name="bypassBusinessLogic"/> is true</param>
         /// <param name="targetDataSource">The data source in which the operation will take place</param>
-        internal ConfirmDmlStatementEventArgs(int count, EntityMetadataInfo metadata, bool bypassCustomPluginExecution, DataSource targetDataSource)
+        internal ConfirmDmlStatementEventArgs(int count, EntityMetadataInfo metadata, bool bypassBusinessLogic, string bypassBusinessLogicDescription, DataSource targetDataSource)
         {
             Count = count;
             Metadata = metadata;
-            BypassCustomPluginExecution = bypassCustomPluginExecution;
+            BypassBusinessLogic = bypassBusinessLogic;
+            BypassBusinessLogicDescription = bypassBusinessLogicDescription;
             TargetDataSource = targetDataSource;
         }
 
@@ -32,12 +34,14 @@ namespace MarkMpn.Sql4Cds.Engine
         /// </summary>
         /// <param name="count">The number of records that will be affected</param>
         /// <param name="dataTable">The details of the temporary table that will be affected</param>
-        /// <param name="bypassCustomPluginExecution">Indicates if custom plugins will be bypassed by the operation</param>
-        internal ConfirmDmlStatementEventArgs(int count, DataTable dataTable, bool bypassCustomPluginExecution)
+        /// <param name="bypassBusinessLogic">Indicates if some business logic will be bypassed by the operation</param>
+        /// <param name="bypassBusinessLogicDescription">A description of the business logic that will be bypassed, if <paramref name="bypassBusinessLogic"/> is true</param>
+        internal ConfirmDmlStatementEventArgs(int count, DataTable dataTable, bool bypassBusinessLogic, string bypassBusinessLogicDescription)
         {
             Count = count;
             DataTable = dataTable;
-            BypassCustomPluginExecution = bypassCustomPluginExecution;
+            BypassBusinessLogic = bypassBusinessLogic;
+            BypassBusinessLogicDescription = bypassBusinessLogicDescription;
         }
 
         /// <summary>
@@ -56,9 +60,14 @@ namespace MarkMpn.Sql4Cds.Engine
         public DataTable DataTable { get; }
 
         /// <summary>
-        /// Indicates if custom plugins will be bypassed by the operation
+        /// Indicates if some business logic will be bypassed by the operation
         /// </summary>
-        public bool BypassCustomPluginExecution { get; }
+        public bool BypassBusinessLogic { get; }
+
+        /// <summary>
+        /// A description of the business logic that will be bypassed, if <see cref="BypassBusinessLogic"/> is true.
+        /// </summary>
+        public string BypassBusinessLogicDescription { get; }
 
         /// <summary>
         /// The data source in which the operation will take place.

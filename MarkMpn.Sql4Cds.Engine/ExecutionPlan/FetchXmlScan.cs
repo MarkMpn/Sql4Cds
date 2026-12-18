@@ -21,7 +21,7 @@ using Microsoft.Xrm.Sdk.Query;
 
 namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 {
-    class FetchXmlScan : BaseDataNode, IFetchXmlExecutionPlanNode, IExecutionPlanNodeWarning
+    class FetchXmlScan : BaseDataNode, IFetchXmlExecutionPlanNode, IExecutionPlanNodeWarning, IBypassBusinessLogicExecutionPlanNode
     {
         class ParameterizedCondition
         {
@@ -180,9 +180,25 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// Indicates if custom plugins should be skipped
         /// </summary>
         [Category("FetchXML Scan")]
-        [DisplayName("Bypass Plugin Execution")]
+        [DisplayName("Bypass Business Logic Execution")]
         [Description("Indicates if custom plugins should be skipped")]
-        public bool BypassCustomPluginExecution { get; set; }
+        public BypassBusinessLogicExecution BypassBusinessLogicExecution { get; set; }
+
+        /// <summary>
+        /// Gets or sets the identifiers of business logic execution steps to bypass.
+        /// </summary>
+        [Category("FetchXML Scan")]
+        [DisplayName("Bypass Business Logic Execution Step Ids")]
+        [Description("The identifiers of business logic execution steps to bypass.")]
+        public Guid[] BypassBusinessLogicExecutionStepIds { get; set; }
+
+        /// <summary>
+        /// Indicates if Power Automate flows should be skipped
+        /// </summary>
+        [Category("FetchXML Scan")]
+        [DisplayName("Suppress Callback Registration Expander Job")]
+        [Description("Indicates if Power Automate flows should be skipped")]
+        public bool SuppressCallbackRegistrationExpanderJob { get; set; }
 
         /// <summary>
         /// A list of table aliases that should be excluded from the schema
@@ -358,8 +374,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
             }
 
-            if (BypassCustomPluginExecution)
-                req.Parameters["BypassCustomPluginExecution"] = true;
+            this.AddBypassParameters(req);
 
             EntityCollection res;
 
@@ -1661,7 +1676,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             {
                 ConvertQueryHints(hints);
                 ApplyPageSizeHint(hints);
-                BypassCustomPluginExecution = GetBypassPluginExecution(context, hints);
+                this.ApplyBypassHints(context, hints);
             }
 
             // Move partitionid filter to partitionId parameter
@@ -1862,19 +1877,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(pageSizeHints[0])) { Suggestion = $"'{pageSize}' is out of range for FETCHXML_PAGE_SIZE option, must be between 1 and 5000" };
 
             FetchXml.count = pageSize.ToString(CultureInfo.InvariantCulture);
-        }
-
-        private bool GetBypassPluginExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return context.Options.BypassCustomPlugins;
-
-            var bypassPluginExecution = queryHints
-                .OfType<UseHintList>()
-                .Where(hint => hint.Hints.Any(s => s.Value.Equals("BYPASS_CUSTOM_PLUGIN_EXECUTION", StringComparison.OrdinalIgnoreCase)))
-                .Any();
-
-            return bypassPluginExecution || context.Options.BypassCustomPlugins;
         }
 
         private void NormalizeFilters(NodeCompilationContext context)
@@ -2950,7 +2952,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 _pagingFields = _pagingFields,
                 PartitionId = PartitionId,
                 PartitionIdVariable = PartitionIdVariable,
-                BypassCustomPluginExecution = BypassCustomPluginExecution,
+                BypassBusinessLogicExecution = BypassBusinessLogicExecution,
+                BypassBusinessLogicExecutionStepIds = BypassBusinessLogicExecutionStepIds,
+                SuppressCallbackRegistrationExpanderJob = SuppressCallbackRegistrationExpanderJob,
                 _lookupFieldsWithVirtualNameField = _lookupFieldsWithVirtualNameField,
                 _lookupFieldsWithVirtualTypeField = _lookupFieldsWithVirtualTypeField,
             };

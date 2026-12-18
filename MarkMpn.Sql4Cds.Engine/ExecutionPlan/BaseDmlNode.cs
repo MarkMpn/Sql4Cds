@@ -25,7 +25,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
     /// <summary>
     /// A base class for execution plan nodes that implement a DML operation
     /// </summary>
-    abstract class BaseDmlNode : BaseNode, IDmlQueryExecutionPlanNode, ISingleSourceExecutionPlanNode
+    abstract class BaseDmlNode : BaseNode, IDmlQueryExecutionPlanNode, ISingleSourceExecutionPlanNode, IBypassBusinessLogicExecutionPlanNode
     {
         /// <summary>
         /// Temporarily applies global settings to improve the performance of parallel operations
@@ -208,9 +208,23 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// <summary>
         /// Indicates if custom plugins should be skipped
         /// </summary>
-        [DisplayName("Bypass Plugin Execution")]
+        [DisplayName("Bypass Business Logic Execution")]
         [Description("Indicates if custom plugins should be skipped")]
-        public abstract bool BypassCustomPluginExecution { get; set; }
+        public abstract BypassBusinessLogicExecution BypassBusinessLogicExecution { get; set; }
+
+        /// <summary>
+        /// Gets or sets the identifiers of business logic execution steps to bypass.
+        /// </summary>
+        [DisplayName("Bypass Business Logic Execution Step Ids")]
+        [Description("The identifiers of business logic execution steps to bypass.")]
+        public abstract Guid[] BypassBusinessLogicExecutionStepIds { get; set; }
+
+        /// <summary>
+        /// Indicates if Power Automate flows should be skipped
+        /// </summary>
+        [DisplayName("Suppress Callback Registration Expander Job")]
+        [Description("Indicates if Power Automate flows should be skipped")]
+        public abstract bool SuppressCallbackRegistrationExpanderJob { get; set; }
 
         /// <summary>
         /// Indicates if the operation should be attempted on all records or should fail on the first error
@@ -238,6 +252,39 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// </summary>
         protected virtual bool IgnoresSomeErrors => false;
 
+        /// <summary>
+        /// Indicates if some business logic will be bypassed by this node, either plugins or flows
+        /// </summary>
+        protected bool BypassesBusinessLogic =>
+            BypassBusinessLogicExecution != BypassBusinessLogicExecution.None ||
+            BypassBusinessLogicExecutionStepIds != null && BypassBusinessLogicExecutionStepIds.Length > 0 ||
+            SuppressCallbackRegistrationExpanderJob;
+
+        protected string BypassBusinessLogicDescription
+        {
+            get
+            {
+                if (!BypassesBusinessLogic)
+                    return string.Empty;
+
+                var descriptions = new List<string>();
+                if (BypassBusinessLogicExecution == (BypassBusinessLogicExecution.CustomSync | BypassBusinessLogicExecution.CustomAsync))
+                    descriptions.Add("all custom plugins");
+                else if (BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomSync)
+                    descriptions.Add("custom synchronous plugins");
+                else if (BypassBusinessLogicExecution == BypassBusinessLogicExecution.CustomAsync)
+                    descriptions.Add("custom asynchronous plugins");
+
+                if (BypassBusinessLogicExecutionStepIds != null && BypassBusinessLogicExecutionStepIds.Length > 0)
+                    descriptions.Add($"plugin execution steps {string.Join(", ", BypassBusinessLogicExecutionStepIds.Select(id => id.ToString()))}");
+
+                if (SuppressCallbackRegistrationExpanderJob)
+                    descriptions.Add("Power Automate flows");
+
+                return string.Join(", ", descriptions);
+            }
+        }
+
         protected void AddRequiredColumns(IList<string> requiredColumns, List<AttributeAccessor> accessors)
         {
             foreach (var accessor in accessors)
@@ -264,7 +311,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
             MaxDOP = GetMaxDOP(context, hints);
             BatchSize = GetBatchSize(context, hints);
-            BypassCustomPluginExecution = GetBypassPluginExecution(context, hints);
+            this.ApplyBypassHints(context, hints);
             ContinueOnError = GetContinueOnError(context, hints);
 
             if (Source is IDataExecutionPlanNodeInternal source)
@@ -304,19 +351,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
 
             return context.Options.BatchSize;
-        }
-
-        private bool GetBypassPluginExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
-        {
-            if (queryHints == null)
-                return context.Options.BypassCustomPlugins;
-
-            var bypassPluginExecution = queryHints
-                .OfType<UseHintList>()
-                .Where(hint => hint.Hints.Any(s => s.Value.Equals("BYPASS_CUSTOM_PLUGIN_EXECUTION", StringComparison.OrdinalIgnoreCase)))
-                .Any();
-
-            return bypassPluginExecution || context.Options.BypassCustomPlugins;
         }
 
         private bool GetContinueOnError(NodeCompilationContext context, IList<OptimizerHint> queryHints)
@@ -564,8 +598,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                                     request = requestGenerator(entity);
                                 }
 
-                                if (BypassCustomPluginExecution)
-                                    request.Parameters["BypassCustomPluginExecution"] = true;
+                                this.AddBypassParameters(request);
 
                                 if (threadLocalState.NextBatchSize == 1)
                                 {

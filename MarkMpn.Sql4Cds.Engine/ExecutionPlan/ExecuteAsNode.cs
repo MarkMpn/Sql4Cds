@@ -54,7 +54,13 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         public override int BatchSize { get; set; }
 
         [Browsable(false)]
-        public override bool BypassCustomPluginExecution { get; set; }
+        public override BypassBusinessLogicExecution BypassBusinessLogicExecution { get; set; }
+
+        [Browsable(false)]
+        public override Guid[] BypassBusinessLogicExecutionStepIds { get; set; }
+
+        [Browsable(false)]
+        public override bool SuppressCallbackRegistrationExpanderJob { get; set; }
 
         [Browsable(false)]
         public override bool ContinueOnError { get; set; }
@@ -190,7 +196,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             var clone = new ExecuteAsNode
             {
                 BatchSize = BatchSize,
-                BypassCustomPluginExecution = BypassCustomPluginExecution,
+                BypassBusinessLogicExecution = BypassBusinessLogicExecution,
+                BypassBusinessLogicExecutionStepIds = BypassBusinessLogicExecutionStepIds,
+                SuppressCallbackRegistrationExpanderJob = SuppressCallbackRegistrationExpanderJob,
                 ContinueOnError = ContinueOnError,
                 DataSource = DataSource,
                 Index = Index,
