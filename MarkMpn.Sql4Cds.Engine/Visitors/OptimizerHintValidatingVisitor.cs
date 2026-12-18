@@ -40,8 +40,12 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
             "FORCE_SQL4CDS",
             "FORCE_SQL_4_CDS",
 
-            // Custom hint to bypass plugins on DML queries
+            // Custom hints to bypass plugins & flows on DML queries
             "BYPASS_CUSTOM_PLUGIN_EXECUTION",
+            "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC",
+            "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC",
+            "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC_ASYNC",
+            "SUPPRESS_CALLBACK_REGISTRATION_EXPANDER_JOB",
 
             // Custom hint to use cached record count for simple count(*) queries
             "RETRIEVE_TOTAL_RECORD_COUNT",
@@ -70,8 +74,11 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
 
         private static readonly HashSet<string> _removableSql4CdsQueryHints = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            // DML-related hint can be removed from the SELECT statement sent to the TDS Endpoint
+            // DML-related hints can be removed from the SELECT statement sent to the TDS Endpoint
             "BYPASS_CUSTOM_PLUGIN_EXECUTION",
+            "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC",
+            "BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC",
+            "SUPPRESS_CALLBACK_REGISTRATION_EXPANDER_JOB",
             
             // Custom hint to disable converting DML source queries to constant scans
             "NO_DIRECT_DML",
@@ -82,13 +89,19 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
             "QUERY_OPTIMIZER_COMPATIBILITY_LEVEL_",
         };
 
-        private static readonly string[] _sql4cdsQueryHintPrefixes = new[]
+        private static readonly string[] _sql4cdsQueryHintIntegerPrefixes = new[]
         {
             // Custom hint to set the default page size of FetchXML queries
             "FETCHXML_PAGE_SIZE_",
 
             // Custom hint to set the batch size for DML queries
             "BATCH_SIZE_",
+        };
+
+        private static readonly string[] _sql4cdsQueryHintGuidPrefixes = new[]
+        {
+            // Custom hint to bypass selected plugins
+            "BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID_",
         };
 
         private readonly bool _removeSql4CdsHints;
@@ -122,10 +135,20 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
                 }
 
                 // Some hints allow a numeric suffix
-                if (ValidatePrefixHint(hint, _tsqlQueryHintPrefixes))
+                if (ValidateIntegerPrefixHint(hint, _tsqlQueryHintPrefixes))
                     continue;
 
-                if (ValidatePrefixHint(hint, _sql4cdsQueryHintPrefixes))
+                if (ValidateIntegerPrefixHint(hint, _sql4cdsQueryHintIntegerPrefixes))
+                {
+                    if (_removeSql4CdsHints)
+                        toRemove.Add(hint);
+                    else
+                        TdsCompatible = false;
+
+                    continue;
+                }
+
+                if (ValidateGuidPrefixHint(hint, _sql4cdsQueryHintGuidPrefixes))
                 {
                     if (_removeSql4CdsHints)
                         toRemove.Add(hint);
@@ -153,7 +176,7 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
             }
         }
 
-        private bool ValidatePrefixHint(StringLiteral hint, string[] queryHintPrefixes)
+        private bool ValidateIntegerPrefixHint(StringLiteral hint, string[] queryHintPrefixes)
         {
             var prefix = queryHintPrefixes.FirstOrDefault(p => hint.Value.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
@@ -161,7 +184,20 @@ namespace MarkMpn.Sql4Cds.Engine.Visitors
                 return false;
 
             if (!Int32.TryParse(hint.Value.Substring(prefix.Length), out _))
-                throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(hint)) { Suggestion = $"Whole number must be specified for {prefix}n hint" };
+                throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(hint)) { Suggestion = $"Whole number must be specified for {prefix}n hint, e.g. {prefix}1" };
+
+            return true;
+        }
+
+        private bool ValidateGuidPrefixHint(StringLiteral hint, string[] queryHintPrefixes)
+        {
+            var prefix = queryHintPrefixes.FirstOrDefault(p => hint.Value.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
+            if (prefix == null)
+                return false;
+
+            if (!Guid.TryParse(hint.Value.Substring(prefix.Length), out _))
+                throw new NotSupportedQueryFragmentException(Sql4CdsError.InvalidHint(hint)) { Suggestion = $"Guid must be specified for {prefix} hint, e.g. {prefix}{Guid.NewGuid():D}" };
 
             return true;
         }

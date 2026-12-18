@@ -5457,7 +5457,7 @@ UPDATE account SET employees = @employees WHERE name = @name";
             Assert.AreEqual(1, plans.Length);
 
             var update = AssertNode<UpdateNode>(plans[0]);
-            Assert.IsFalse(update.BypassCustomPluginExecution);
+            Assert.AreEqual(BypassBusinessLogicExecution.None, update.BypassBusinessLogicExecution);
         }
 
         [TestMethod]
@@ -5472,7 +5472,86 @@ UPDATE account SET employees = @employees WHERE name = @name";
             Assert.AreEqual(1, plans.Length);
 
             var update = AssertNode<UpdateNode>(plans[0]);
-            Assert.IsTrue(update.BypassCustomPluginExecution);
+            Assert.AreEqual(BypassBusinessLogicExecution.CustomSync, update.BypassBusinessLogicExecution);
+        }
+
+        [TestMethod]
+        public void BypassBusinessLogicExecutionCustomSync()
+        {
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, this), this);
+
+            var query = @"UPDATE account SET name = 'test' OPTION (USE HINT ('BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC'))";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var update = AssertNode<UpdateNode>(plans[0]);
+            Assert.AreEqual(BypassBusinessLogicExecution.CustomSync, update.BypassBusinessLogicExecution);
+        }
+
+        [TestMethod]
+        public void BypassBusinessLogicExecutionCustomAsync()
+        {
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, this), this);
+
+            var query = @"UPDATE account SET name = 'test' OPTION (USE HINT ('BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC'))";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var update = AssertNode<UpdateNode>(plans[0]);
+            Assert.AreEqual(BypassBusinessLogicExecution.CustomAsync, update.BypassBusinessLogicExecution);
+        }
+
+        [TestMethod]
+        public void BypassBusinessLogicExecutionCustomSyncAsync()
+        {
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, this), this);
+
+            var query = @"UPDATE account SET name = 'test' OPTION (USE HINT ('BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_SYNC', 'BYPASS_BUSINESS_LOGIC_EXECUTION_CUSTOM_ASYNC'))";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var update = AssertNode<UpdateNode>(plans[0]);
+            Assert.AreEqual(BypassBusinessLogicExecution.CustomSync | BypassBusinessLogicExecution.CustomAsync, update.BypassBusinessLogicExecution);
+        }
+
+        [TestMethod]
+        public void BypassBusinessLogicExecutionStepIds()
+        {
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, this), this);
+
+            var query = @"UPDATE account SET name = 'test' OPTION (USE HINT ('BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID_C03BA5F7-3872-40FD-B019-432983EA5CF4', 'BYPASS_BUSINESS_LOGIC_EXECUTION_STEP_ID_362DFF63-E524-4445-ACD3-D72A3942A47D'))";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var update = AssertNode<UpdateNode>(plans[0]);
+            CollectionAssert.AreEqual(new[]
+            {
+                Guid.Parse("C03BA5F7-3872-40FD-B019-432983EA5CF4"),
+                Guid.Parse("362DFF63-E524-4445-ACD3-D72A3942A47D")
+            }, update.BypassBusinessLogicExecutionStepIds);
+        }
+
+        [TestMethod]
+        public void SuppressCallbackRegistrationExpanderJob()
+        {
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, this), this);
+
+            var query = @"UPDATE account SET name = 'test' OPTION (USE HINT ('SUPPRESS_CALLBACK_REGISTRATION_EXPANDER_JOB'))";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var update = AssertNode<UpdateNode>(plans[0]);
+            Assert.IsTrue(update.SuppressCallbackRegistrationExpanderJob);
         }
 
         [TestMethod]
