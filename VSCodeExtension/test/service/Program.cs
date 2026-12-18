@@ -24,7 +24,7 @@ await CheckAsync("a late authentication cannot replace the retry's environment",
 await CheckAsync("cancellation prevents a pending authentication from attaching", async (handler, manager) =>
 {
     handler.HandleConnection(Request("A")); await manager.StartedAsync("A");
-    handler.HandleCancelConnect(new CancelConnectParams { OwnerUri = new Uri("editor"), RequestId = "A" });
+    handler.HandleCancelConnect(new CancelConnectParams { OwnerUri = new Uri("sql4cds://editor"), RequestId = "A" });
     manager.Release("A"); await manager.FinishedAsync("A");
     Assert(manager.Attached == null, "A cancelled attempt attached");
 });
@@ -32,7 +32,7 @@ await CheckAsync("a late cancellation cannot cancel the replacement request", as
 {
     handler.HandleConnection(Request("A")); await manager.StartedAsync("A");
     handler.HandleConnection(Request("B")); await manager.StartedAsync("B");
-    handler.HandleCancelConnect(new CancelConnectParams { OwnerUri = new Uri("editor"), RequestId = "A" });
+    handler.HandleCancelConnect(new CancelConnectParams { OwnerUri = new Uri("sql4cds://editor"), RequestId = "A" });
     manager.Release("A"); await manager.FinishedAsync("A");
     manager.Release("B"); await manager.FinishedAsync("B");
     Assert(manager.Attached == "B", "Cancelling A also cancelled B");
@@ -40,7 +40,7 @@ await CheckAsync("a late cancellation cannot cancel the replacement request", as
 await CheckAsync("disconnect prevents a pending authentication from attaching", async (handler, manager) =>
 {
     handler.HandleConnection(Request("A")); await manager.StartedAsync("A");
-    handler.HandleDisconnect(new DisconnectParams { OwnerUri = new Uri("editor") });
+    handler.HandleDisconnect(new DisconnectParams { OwnerUri = new Uri("sql4cds://editor") });
     manager.Release("A"); await manager.FinishedAsync("A");
     Assert(manager.Attached == null, "Disconnect left a late attached connection");
 });
@@ -57,9 +57,9 @@ Console.WriteLine("PASS: profile cache identity separates credentials and preser
 
 var connections = new ConnectionManager(null, null, null);
 connections._dataSources["test"] = new DataSourceWithInfo(new TestOrganizationService(), "https://example.crm.dynamics.com", null, "test");
-foreach (var owner in new[] { "first", "second", "third" }) connections._connectedDataSource[new Uri(owner)] = "test";
-using var firstConnection = connections.GetConnection(new Uri("first")).Connection;
-using var secondConnection = connections.GetConnection(new Uri("second")).Connection;
+foreach (var owner in new[] { "sql4cds://first", "sql4cds://second", "sql4cds://third" }) connections._connectedDataSource[new Uri(owner)] = "test";
+using var firstConnection = connections.GetConnection(new Uri("sql4cds://first")).Connection;
+using var secondConnection = connections.GetConnection(new Uri("sql4cds://second")).Connection;
 Assert(!firstConnection.IncludeDetailedErrorTelemetry && !secondConnection.IncludeDetailedErrorTelemetry,
     "Detailed error telemetry must be disabled before configuration arrives");
 var configuration = new ConfigurationHandler(connections);
@@ -70,10 +70,10 @@ void ConfigureTelemetry(JObject settings) => configuration.HandleDidChangeConfig
 ConfigureTelemetry(new JObject { ["includeDetailedErrorTelemetry"] = true });
 Assert(firstConnection.IncludeDetailedErrorTelemetry && secondConnection.IncludeDetailedErrorTelemetry,
     "Enabling detailed error telemetry did not update existing connections");
-using var thirdConnection = connections.GetConnection(new Uri("third")).Connection;
+using var thirdConnection = connections.GetConnection(new Uri("sql4cds://third")).Connection;
 Assert(thirdConnection.IncludeDetailedErrorTelemetry, "New connections did not inherit detailed error telemetry");
-connections.AssociateConnection(new Uri("third"), new Uri("associated"));
-Assert(ReferenceEquals(thirdConnection, connections.GetConnection(new Uri("associated")).Connection),
+connections.AssociateConnection(new Uri("sql4cds://third"), new Uri("sql4cds://associated"));
+Assert(ReferenceEquals(thirdConnection, connections.GetConnection(new Uri("sql4cds://associated")).Connection),
     "Associating a connection replaced it");
 ConfigureTelemetry(new JObject { ["includeDetailedErrorTelemetry"] = false });
 Assert(!firstConnection.IncludeDetailedErrorTelemetry && !secondConnection.IncludeDetailedErrorTelemetry &&
@@ -84,7 +84,7 @@ Assert(!firstConnection.IncludeDetailedErrorTelemetry && !thirdConnection.Includ
     "Missing configuration must disable detailed error telemetry");
 Console.WriteLine("PASS: detailed error telemetry defaults off and configuration updates existing, new and associated connections");
 
-static ConnectParams Request(string id) => new() { OwnerUri = new Uri("editor"), RequestId = id, Connection = new() { Options = new() { ["name"] = id } } };
+static ConnectParams Request(string id) => new() { OwnerUri = new Uri("sql4cds://editor"), RequestId = id, Connection = new() { Options = new() { ["name"] = id } } };
 static void Assert(bool condition, string message) { if (!condition) throw new Exception(message); }
 static async Task CheckAsync(string name, Func<ConnectionHandler, TestConnectionManager, Task> test)
 {
@@ -129,7 +129,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         }
         public override void Disconnect(Uri owner)
         {
-            if (owner == new Uri("editor")) Attached = null;
+            if (owner == new Uri("sql4cds://editor")) Attached = null;
             if (_owners.TryRemove(owner, out var id)) Get(id).Finished.TrySetResult();
         }
 
