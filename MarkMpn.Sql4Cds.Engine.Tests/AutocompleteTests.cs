@@ -17,7 +17,8 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var a = metadata["account"];
             var c = metadata["contact"];
 
-            // AttributeMetadataCache.GetAllEntities only returns entities that have already been loaded
+            // Autocomplete uses delay loading from the metadata cache, so make sure the attributes are loaded
+            // for all the entities we care about in the tests first.
             _ = metadata["new_customentity"];
 
             typeof(AttributeMetadata).GetProperty(nameof(AttributeMetadata.IsValidForUpdate)).SetValue(a.Attributes.Single(attr => attr.LogicalName == "primarycontactidname"), false);
@@ -25,6 +26,9 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             typeof(AttributeMetadata).GetProperty(nameof(AttributeMetadata.IsValidForUpdate)).SetValue(c.Attributes.Single(attr => attr.LogicalName == "fullname"), false);
 
             _autocomplete = new Autocomplete(_localDataSources, "local", ColumnOrdering.Strict);
+
+            // Make sure the entity list is loaded before we start running tests
+            ((AttributeMetadataCache)metadata).EnsureAllEntitiesLoadedAsync().ConfigureAwait(false).GetAwaiter().GetResult();
         }
 
         [TestMethod]
@@ -33,7 +37,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "SELECT * FROM a";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Where(s => s.Kind == AutocompleteItemKind.Table).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit" }, suggestions);
         }
 
         [TestMethod]
@@ -42,7 +46,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "INSERT ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account", "contact", "new_customentity" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit", "contact", "new_customentity", "organization", "systemuser", "team" }, suggestions);
         }
 
         [TestMethod]
@@ -51,7 +55,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "INSERT INTO ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account", "contact", "new_customentity" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit", "contact", "new_customentity", "organization", "systemuser", "team" }, suggestions);
         }
 
         [TestMethod]
@@ -148,7 +152,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "UPDATE ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account", "contact", "new_customentity" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit", "contact", "new_customentity", "organization", "systemuser", "team" }, suggestions);
         }
 
         [TestMethod]
@@ -400,7 +404,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = prefix + suffix;
             var suggestions = _autocomplete.GetSuggestions(sql, prefix.Length - 1).Where(s => s.Kind == AutocompleteItemKind.Table).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit" }, suggestions);
         }
     }
 }
