@@ -30,7 +30,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
 
                 try
                 {
-                    Parallel.For(0, 1000, i => cache.TryGetValue("account", out _));
+                    Parallel.For(0, 1000, i => cache.TryGetEntity("account", out _));
                     Assert.IsTrue(service.Started.Wait(TimeSpan.FromSeconds(5)));
                     Assert.AreEqual(1, loads);
                     Assert.AreEqual(1, service.MetadataCalls);
@@ -41,7 +41,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
                     load?.GetAwaiter().GetResult();
                 }
 
-                Assert.IsTrue(cache.TryGetValue("account", out var entity));
+                Assert.IsTrue(cache.TryGetEntity("account", out var entity));
                 Assert.AreEqual("account", entity.LogicalName);
             }
         }
@@ -111,11 +111,27 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
                 if (!Release.Wait(TimeSpan.FromSeconds(10)))
                     throw new TimeoutException("Test metadata load was not released.");
 
-                var entity = new EntityMetadata { LogicalName = ((RetrieveEntityRequest)request).LogicalName };
+                var entity = new EntityMetadata
+                {
+                    LogicalName = request is RetrieveEntityRequest retrieveEntity ? retrieveEntity.LogicalName : "account"
+                };
                 typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes)).SetValue(entity, Array.Empty<AttributeMetadata>());
-                var response = new RetrieveEntityResponse();
-                response.Results["EntityMetadata"] = entity;
-                return response;
+
+                if (request is RetrieveEntityRequest)
+                {
+                    var response = new RetrieveEntityResponse();
+                    response.Results["EntityMetadata"] = entity;
+                    return response;
+                }
+
+                if (request is RetrieveMetadataChangesRequest)
+                {
+                    var response = new RetrieveMetadataChangesResponse();
+                    response.Results["EntityMetadata"] = new EntityMetadataCollection { entity };
+                    return response;
+                }
+
+                throw new NotSupportedException(request.RequestName);
             }
 
             public EntityCollection RetrieveMultiple(QueryBase query)

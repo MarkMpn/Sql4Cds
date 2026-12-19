@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualStudio.LanguageServer.Protocol;
+﻿using System;
+using Microsoft.VisualStudio.LanguageServer.Protocol;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
@@ -16,9 +17,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
         /// <summary>
         /// URI for the editor that owns the query
         /// </summary>
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
     }
-
 
     public class BatchCompleteEvent
     {

@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
     /// <summary>
     /// Disconnect request mapping entry 
     /// </summary>
-    public class DisconnectRequest
+    static class DisconnectRequest
     {
         public const string MessageName = "connection/disconnect";
 

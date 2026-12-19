@@ -15,7 +15,7 @@ namespace MarkMpn.Sql4Cds.Engine
     /// </summary>
     static class StateTransitionLoader
     {
-        public static Dictionary<int, StatusWithState> LoadStateTransitions(EntityMetadata meta)
+        public static Dictionary<int, StatusWithState> LoadStateTransitions(EntityMetadataInfo meta)
         {
             if (meta.EnforceStateTransitions == true)
                 return LoadCustomStateTransitions(meta);
@@ -23,7 +23,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 return LoadWellKnownStateTransitions(meta);
         }
 
-        private static Dictionary<int, StatusWithState> LoadCustomStateTransitions(EntityMetadata meta)
+        private static Dictionary<int, StatusWithState> LoadCustomStateTransitions(EntityMetadataInfo meta)
         {
             var graph = new Dictionary<int, StatusWithState>();
 
@@ -60,7 +60,7 @@ namespace MarkMpn.Sql4Cds.Engine
             return graph;
         }
 
-        private static Dictionary<int, StatusWithState> LoadWellKnownStateTransitions(EntityMetadata meta)
+        private static Dictionary<int, StatusWithState> LoadWellKnownStateTransitions(EntityMetadataInfo meta)
         {
             if (meta.LogicalName != "quote" && meta.LogicalName != "salesorder" && meta.LogicalName != "lead" && meta.LogicalName != "incident" && meta.LogicalName != "opportunity")
                 return null;

@@ -117,8 +117,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "accountid",
+                "cc",
+                "ccname",
                 "createdon",
                 "employees",
+                "from",
+                "fromname",
                 "name",
                 "ownerid",
                 "owneridname",
@@ -127,6 +131,8 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
                 "parentaccountidname",
                 "primarycontactid",
                 "primarycontactidname",
+                "to",
+                "toname",
                 "turnover",
                 "versionnumber",
             }, select.ColumnSet.Select(col => col.OutputColumn).ToArray());
@@ -8826,7 +8832,7 @@ WHERE a.accountid = '9B8AAC69-EECA-497A-99AB-C65B9E702D89'";
             var meta = AssertNode<MetadataQueryNode>(loop.RightSource);
         }
 
-        class LoggingMetadataCache : IAttributeMetadataCache
+        class LoggingMetadataCache : IAttributeMetadataCache, IRelationshipMetadataCache
         {
             private readonly IAttributeMetadataCache _cache;
             private readonly Action<string> _log;
@@ -8837,7 +8843,9 @@ WHERE a.accountid = '9B8AAC69-EECA-497A-99AB-C65B9E702D89'";
                 _log = log;
             }
 
-            public EntityMetadata this[string name]
+            public IRelationshipMetadataCache Relationships => this;
+
+            public EntityMetadataInfo this[string name]
             {
                 get
                 {
@@ -8846,7 +8854,7 @@ WHERE a.accountid = '9B8AAC69-EECA-497A-99AB-C65B9E702D89'";
                 }
             }
 
-            public EntityMetadata this[int otc]
+            public EntityTypeMetadataInfo this[int otc]
             {
                 get
                 {
@@ -8864,22 +8872,43 @@ WHERE a.accountid = '9B8AAC69-EECA-497A-99AB-C65B9E702D89'";
                 }
             }
 
-            public IEnumerable<EntityMetadata> GetAllEntities()
+            public IEnumerable<EntityMetadataInfo> GetAllEntities()
             {
                 _log(nameof(GetAllEntities));
                 return _cache.GetAllEntities();
             }
 
-            public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata)
+            public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
             {
-                _log($"{nameof(TryGetMinimalData)} {logicalName}");
-                return _cache.TryGetMinimalData(logicalName, out metadata);
+                _log($"{nameof(TryGetEntity)} {logicalName}");
+                return _cache.TryGetEntity(logicalName, out metadata);
             }
 
-            public bool TryGetValue(string logicalName, out EntityMetadata metadata)
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
             {
-                _log($"{nameof(TryGetValue)} {logicalName}");
-                return _cache.TryGetValue(logicalName, out metadata);
+                _log($"{nameof(GetAttributeTextMetadata)} {logicalName}");
+                return _cache.GetAttributeTextMetadata(logicalName);
+            }
+
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+            {
+                _log($"{nameof(TryGetAttributeTextMetadata)} {logicalName}");
+                return _cache.TryGetAttributeTextMetadata(logicalName, out metadata);
+            }
+
+            public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
+            {
+                _log($"{nameof(TryGetRelationships)} {logicalName}");
+                return _cache.Relationships.TryGetRelationships(logicalName, out metadata);
+            }
+
+            EntityRelationshipMetadataInfo IRelationshipMetadataCache.this[string logicalName]
+            {
+                get
+                {
+                    _log($"{nameof(Relationships)}[{logicalName}]");
+                    return _cache.Relationships[logicalName];
+                }
             }
 
             public string[] TryGetRecycleBinEntities()

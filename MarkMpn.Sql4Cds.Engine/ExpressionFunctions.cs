@@ -45,17 +45,17 @@ namespace MarkMpn.Sql4Cds.Engine
             if (logicalName.IsNull || id.IsNull)
                 return SqlEntityReference.Null;
 
-            EntityMetadata entity;
+            EntityTypeMetadataInfo meta;
 
             if (Int32.TryParse(logicalName.Value, out var otc))
-                entity = context.PrimaryDataSource.Metadata[otc];
+                meta = context.PrimaryDataSource.Metadata[otc];
             else
-                entity = context.PrimaryDataSource.Metadata[logicalName.Value];
+                meta = context.PrimaryDataSource.Metadata[logicalName.Value];
 
-            if (entity.DataProviderId == DataProviders.ElasticDataProvider)
-                throw new QueryExecutionException($"Table '{entity.LogicalName}' is an elastic table. Use CREATEELASTICLOOKUP function instead.");
+            if (meta.DataProviderId == DataProviders.ElasticDataProvider)
+                throw new QueryExecutionException($"Table '{meta.LogicalName}' is an elastic table. Use CREATEELASTICLOOKUP function instead.");
 
-            return new SqlEntityReference(context.PrimaryDataSource.Name, entity.LogicalName, id);
+            return new SqlEntityReference(context.PrimaryDataSource.Name, meta.LogicalName, id);
         }
 
         /// <summary>
@@ -70,17 +70,17 @@ namespace MarkMpn.Sql4Cds.Engine
             if (logicalName.IsNull || id.IsNull)
                 return SqlEntityReference.Null;
 
-            EntityMetadata entity;
+            EntityTypeMetadataInfo meta;
 
             if (Int32.TryParse(logicalName.Value, out var otc))
-                entity = context.PrimaryDataSource.Metadata[otc];
+                meta = context.PrimaryDataSource.Metadata[otc];
             else
-                entity = context.PrimaryDataSource.Metadata[logicalName.Value];
+                meta = context.PrimaryDataSource.Metadata[logicalName.Value];
 
-            if (entity.DataProviderId != DataProviders.ElasticDataProvider)
-                throw new QueryExecutionException($"Table '{entity.LogicalName}' is not an elastic table. Use CREATELOOKUP function instead.");
+            if (meta.DataProviderId != DataProviders.ElasticDataProvider)
+                throw new QueryExecutionException($"Table '{meta.LogicalName}' is not an elastic table. Use CREATELOOKUP function instead.");
 
-            return new SqlEntityReference(context.PrimaryDataSource.Name, entity, id, pid.IsNull ? null : pid.Value);
+            return new SqlEntityReference(context.PrimaryDataSource.Name, meta, id, pid.IsNull ? null : pid.Value);
         }
 
         /// <summary>

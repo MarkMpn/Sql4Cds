@@ -6,7 +6,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
     /// <summary>
     /// Closes an Object Explorer tree session for a specific connection.
     /// </summary>
-    public class CloseSessionRequest
+    static class CloseSessionRequest
     {
         public const string MessageName = "objectexplorer/closesession";
 

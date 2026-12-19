@@ -254,7 +254,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
         }
 
-        private void LogStatus(EntityMetadata meta, NodeExecutionContext context)
+        private void LogStatus(EntityMetadataInfo meta, NodeExecutionContext context)
         {
             var threadCountMessage = _threadCount < 2 ? "" : $" ({_threadCount:N0} threads)";
             ProgressMessage = $"Partitioning {GetDisplayName(0, meta)} ({_progress:P0}){threadCountMessage}...";

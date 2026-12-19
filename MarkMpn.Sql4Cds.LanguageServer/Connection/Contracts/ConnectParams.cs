@@ -1,4 +1,6 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
 {
     /// <summary>
     /// Parameters for the Connect Request.
@@ -9,13 +11,14 @@
         /// A URI identifying the owner of the connection. This will most commonly be a file in the workspace
         /// or a virtual file representing an object in a database.         
         /// </summary>
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
+
         public string RequestId { get; set; }
 
         /// <summary>
         /// The registered connection owner to reuse for a document association.
         /// </summary>
-        public string SourceOwnerUri { get; set; }
+        public Uri SourceOwnerUri { get; set; }
 
         /// <summary>
         /// Contains the required parameters to initialize a connection to a database.

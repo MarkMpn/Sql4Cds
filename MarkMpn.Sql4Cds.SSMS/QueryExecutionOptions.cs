@@ -68,7 +68,7 @@ namespace MarkMpn.Sql4Cds.SSMS
                 ConfirmInsert(e.Count, e.Metadata);
         }
 
-        private void ConfirmInsert(int count, EntityMetadata meta)
+        private void ConfirmInsert(int count, EntityMetadataInfo meta)
         {
             if (count == 1)
                 _sqlScriptEditorControl.Results.AddStringToMessages($"Inserting 1 {meta.DisplayName?.UserLocalizedLabel?.Label ?? meta.LogicalName}...\r\n");
@@ -82,7 +82,7 @@ namespace MarkMpn.Sql4Cds.SSMS
                 ConfirmDelete(e.Count, e.Metadata);
         }
 
-        private void ConfirmDelete(int count, EntityMetadata meta)
+        private void ConfirmDelete(int count, EntityMetadataInfo meta)
         {
             if (count == 1)
                 _sqlScriptEditorControl.Results.AddStringToMessages($"Deleting 1 {meta.DisplayName?.UserLocalizedLabel?.Label ?? meta.LogicalName}...\r\n");
@@ -96,7 +96,7 @@ namespace MarkMpn.Sql4Cds.SSMS
                 ConfirmUpdate(e.Count, e.Metadata);
         }
 
-        private void ConfirmUpdate(int count, EntityMetadata meta)
+        private void ConfirmUpdate(int count, EntityMetadataInfo meta)
         {
             if (count == 1)
                 _sqlScriptEditorControl.Results.AddStringToMessages($"Updating 1 {meta.DisplayName?.UserLocalizedLabel?.Label ?? meta.LogicalName}...\r\n");

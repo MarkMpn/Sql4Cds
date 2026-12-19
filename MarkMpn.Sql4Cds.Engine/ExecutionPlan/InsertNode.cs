@@ -116,7 +116,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 List<Entity> entities;
                 DataTable dataTable;
-                EntityMetadata meta;
+                EntityMetadataInfo meta;
                 Dictionary<string, AttributeMetadata> attributes;
                 Dictionary<string, Func<ExpressionExecutionContext, object>> attributeAccessors;
                 Func<ExpressionExecutionContext, object> primaryIdAccessor;
@@ -223,7 +223,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return row;
         }
 
-        private OrganizationRequest CreateInsertRequest(EntityMetadata meta, ExpressionExecutionContext context, Dictionary<string,Func<ExpressionExecutionContext,object>> attributeAccessors, Func<ExpressionExecutionContext,object> primaryIdAccessor, Dictionary<string,AttributeMetadata> attributes, DataSource dataSource)
+        private OrganizationRequest CreateInsertRequest(EntityMetadataInfo meta, ExpressionExecutionContext context, Dictionary<string,Func<ExpressionExecutionContext,object>> attributeAccessors, Func<ExpressionExecutionContext,object> primaryIdAccessor, Dictionary<string,AttributeMetadata> attributes, DataSource dataSource)
         {
             // Special cases for intersect entities
             if (LogicalName == "listmember")
@@ -242,7 +242,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             {
                 // For generic intersect entities we expect a single many-to-many relationship in the metadata which describes
                 // the relationship that this is the intersect entity for
-                var relationship = meta.ManyToManyRelationships.Single();
+                var relationships = dataSource.Metadata.Relationships[meta.LogicalName];
+
+                var relationship = relationships.ManyToManyRelationships.Single();
 
                 var e1 = GetNotNull<Guid>(relationship.Entity1IntersectAttribute, context, attributeAccessors);
                 var e2 = GetNotNull<Guid>(relationship.Entity2IntersectAttribute, context, attributeAccessors);
@@ -369,7 +371,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 parameterValues["@@IDENTITY"] = new SqlEntityReference(DataSource, LogicalName, create.id);
         }
 
-        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
+        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadataInfo meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             if (!req.Requests.All(r => r is CreateRequest))
                 return base.ExecuteMultiple(dataSource, org, meta, req, options);

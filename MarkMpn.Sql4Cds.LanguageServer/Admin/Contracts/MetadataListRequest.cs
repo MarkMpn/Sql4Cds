@@ -2,7 +2,7 @@
 
 namespace MarkMpn.Sql4Cds.LanguageServer.Admin.Contracts
 {
-    public class MetadataListRequest
+    static class MetadataListRequest
     {
         public const string MessageName = "metadata/list";
 

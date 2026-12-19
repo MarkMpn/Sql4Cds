@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection.Contracts
     /// <summary>
     /// Cancel connect request mapping entry 
     /// </summary>
-    public class CancelConnectRequest
+    static class CancelConnectRequest
     {
         public const string MessageName = "connection/cancelconnect";
 

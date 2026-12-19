@@ -217,6 +217,22 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
                     primaryContactId.Targets = new[] { "contact" };
                     var parentAccountId = (LookupAttributeMetadata)entity.Attributes.Single(a => a.LogicalName == "parentaccountid");
                     parentAccountId.Targets = new[] { "account" };
+
+                    var partyListAttributes = new[] { "from", "to", "cc" }
+                        .Where(name => entity.Attributes.All(a => a.LogicalName != name))
+                        .Select(name =>
+                        {
+                            var attribute = new LookupAttributeMetadata { LogicalName = name, Targets = new[] { "contact" } };
+                            attribute.SetSealedPropertyValue(nameof(attribute.AttributeType), AttributeTypeCode.PartyList);
+                            attribute.SetSealedPropertyValue(nameof(attribute.IsValidForUpdate), true);
+                            attribute.SetSealedPropertyValue(nameof(attribute.IsValidForRead), true);
+                            return (AttributeMetadata)attribute;
+                        })
+                        .ToArray();
+
+                    if (partyListAttributes.Any())
+                        entity.SetSealedPropertyValue(nameof(entity.Attributes), entity.Attributes.Concat(partyListAttributes).ToArray());
+
                     context.SetEntityMetadata(entity);
                 }
 

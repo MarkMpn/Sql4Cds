@@ -1559,7 +1559,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
         }
 
-        private IEnumerable<AttributeMetadata> SortAttributes(EntityMetadata metadata, NodeCompilationContext context)
+        private IEnumerable<AttributeMetadata> SortAttributes(EntityMetadataInfo metadata, NodeCompilationContext context)
         {
             switch (context.Options.ColumnOrdering)
             {
@@ -1600,7 +1600,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 AddNotNullFilters(schema, aliases, alias, subFilter);
         }
 
-        private void AddSchemaAttribute(DataSource dataSource, ColumnList schema, Dictionary<string, IReadOnlyList<string>> aliases, string fullName, string simpleName, DataTypeReference type, EntityMetadata entityMetadata, AttributeMetadata attrMetadata, bool innerJoin, string alias)
+        private void AddSchemaAttribute(DataSource dataSource, ColumnList schema, Dictionary<string, IReadOnlyList<string>> aliases, string fullName, string simpleName, DataTypeReference type, EntityMetadataInfo entityMetadata, AttributeMetadata attrMetadata, bool innerJoin, string alias)
         {
             var notNull = innerJoin && attrMetadata.LogicalName == entityMetadata.PrimaryIdAttribute;
 
@@ -2453,7 +2453,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             linkEntity.Items = AddPrimaryIdAttribute(linkEntity.Items, linkEntity.alias, dataSource.Metadata[linkEntity.name]);
         }
 
-        private object[] AddPrimaryIdAttribute(object[] items, string alias, EntityMetadata metadata)
+        private object[] AddPrimaryIdAttribute(object[] items, string alias, EntityMetadataInfo metadata)
         {
             var attrName = metadata.PrimaryIdAttribute;
             var attrAlias = items == null ? attrName : items.OfType<FetchAttributeType>().SingleOrDefault(a => a.name == attrName)?.alias ?? attrName;
@@ -2514,7 +2514,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             AddAllDistinctAttributes(linkEntity.Items, linkEntity.alias, dataSource.Metadata[linkEntity.name]);
         }
 
-        private void AddAllDistinctAttributes(object[] items, string alias, EntityMetadata metadata)
+        private void AddAllDistinctAttributes(object[] items, string alias, EntityMetadataInfo metadata)
         {
             if (items == null)
                 return;
@@ -2716,7 +2716,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return new RowCountEstimate(estimate);
         }
 
-        private double EstimateFilterRate(EntityMetadata metadata, filter filter, ITableSizeCache tableSize, out bool singleRow)
+        private double EstimateFilterRate(EntityMetadataInfo metadata, filter filter, ITableSizeCache tableSize, out bool singleRow)
         {
             singleRow = false;
             var multiple = 1.0;

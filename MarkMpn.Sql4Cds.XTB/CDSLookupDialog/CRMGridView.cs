@@ -633,7 +633,7 @@ namespace xrmtb.XrmToolBox.Controls
             var type = GetValueType(value);
             var dataColumn = new DataColumn(attribute, type);
             AttributeMetadata meta = null;
-            if (metadata.TryGetValue(EntityName, out var entityMetadata))
+            if (metadata.TryGetEntity(EntityName, out var entityMetadata))
                 meta = entityMetadata.Attributes.SingleOrDefault(a => a.LogicalName == attribute);
             dataColumn.ExtendedProperties.Add("Metadata", meta);
             dataColumn.ExtendedProperties.Add("OriginalType", GetInnerValueType(value));

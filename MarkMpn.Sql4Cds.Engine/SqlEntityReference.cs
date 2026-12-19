@@ -20,7 +20,7 @@ namespace MarkMpn.Sql4Cds.Engine
             PartitionId = null;
         }
 
-        public SqlEntityReference(string dataSource, EntityMetadata metadata, SqlGuid id, string partitionId)
+        public SqlEntityReference(string dataSource, EntityTypeMetadataInfo metadata, SqlGuid id, string partitionId)
         {
             DataSource = dataSource;
             LogicalName = metadata.LogicalName;

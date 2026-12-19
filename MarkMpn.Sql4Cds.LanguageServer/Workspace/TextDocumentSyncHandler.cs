@@ -30,7 +30,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Workspace
 
         public void HandleTextDocumentDidOpen(DidOpenTextDocumentParams notification)
         {
-            _documentManager.SetContent(notification.TextDocument.Uri.ToString(), notification.TextDocument.Text);
+            _documentManager.SetContent(notification.TextDocument.Uri, notification.TextDocument.Text);
 
             _ = _lsp.NotifyAsync(Methods.TextDocumentPublishDiagnostics, new PublishDiagnosticParams
             {
@@ -41,7 +41,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Workspace
 
         public void HandleTextDocumentDidChange(DidChangeTextDocumentParams notification)
         {
-            _documentManager.SetContent(notification.TextDocument.Uri.ToString(), notification.ContentChanges.Single().Text);
+            _documentManager.SetContent(notification.TextDocument.Uri, notification.ContentChanges.Single().Text);
 
             _ = _lsp.NotifyAsync(Methods.TextDocumentPublishDiagnostics, new PublishDiagnosticParams
             {
@@ -52,7 +52,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Workspace
 
         public void HandleTextDocumentDidClose(DidCloseTextDocumentParams notification)
         {
-            _documentManager.SetContent(notification.TextDocument.Uri.ToString(), null);
+            _documentManager.SetContent(notification.TextDocument.Uri, null);
         }
     }
 }

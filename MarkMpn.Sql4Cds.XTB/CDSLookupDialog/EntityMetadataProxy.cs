@@ -1,4 +1,4 @@
-﻿using Microsoft.Xrm.Sdk.Metadata;
+﻿using MarkMpn.Sql4Cds.Engine;
 using System.Collections.Generic;
 
 namespace xrmtb.XrmToolBox.Controls.Helper
@@ -7,13 +7,13 @@ namespace xrmtb.XrmToolBox.Controls.Helper
     {
         #region Public Fields
 
-        public EntityMetadata Metadata;
+        public EntityMetadataInfo Metadata;
 
         #endregion Public Fields
 
         #region Public Constructors
 
-        public EntityMetadataProxy(EntityMetadata entityMetadata)
+        public EntityMetadataProxy(EntityMetadataInfo entityMetadata)
         {
             Metadata = entityMetadata;
         }

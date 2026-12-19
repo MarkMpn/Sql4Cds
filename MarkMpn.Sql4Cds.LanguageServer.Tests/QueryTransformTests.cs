@@ -64,7 +64,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
         {
             var documents = new TextDocumentManager();
             const string uri = "pptb://query/1";
-            documents.SetContent(uri, query);
+            documents.SetContent(new Uri(uri), query);
             var handler = new QueryTransformHandler(new ConnectionManager(null, null, null), documents);
             return handler.FormatDocument(new DocumentFormattingParams { TextDocument = new TextDocumentIdentifier { Uri = new Uri(uri) }, Options = options });
         }

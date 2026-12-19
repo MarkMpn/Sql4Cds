@@ -52,7 +52,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Scripting
 
         internal TextEdit[] FormatDocument(DocumentFormattingParams request)
         {
-            var query = _documents.GetContent(request.TextDocument.Uri.ToString());
+            var query = _documents.GetContent(request.TextDocument.Uri);
             var addDisplayNames = false;
             if (request.Options.OtherOptions?.TryGetValue("addDisplayNames", out var option) == true)
                 addDisplayNames = option is bool value ? value : throw new ArgumentException("options.addDisplayNames must be a boolean");
@@ -65,7 +65,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Scripting
             }
             else
             {
-                var session = _connections.GetConnection(request.TextDocument.Uri.ToString())
+                var session = _connections.GetConnection(request.TextDocument.Uri)
                     ?? throw new InvalidOperationException("Select a connection first");
                 var dataSources = _connections.GetAllConnections();
                 using var connection = new Sql4CdsConnection(dataSources)
@@ -194,14 +194,14 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Scripting
 
     class QueryTransformParams
     {
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
         public string Query { get; set; }
         public string Target { get; set; }
     }
 
     class RecordSelectParams
     {
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
         public string DataSource { get; set; }
         public string LogicalName { get; set; }
         public string Id { get; set; }

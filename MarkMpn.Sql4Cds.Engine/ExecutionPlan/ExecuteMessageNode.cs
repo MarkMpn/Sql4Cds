@@ -231,7 +231,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 }
                 else
                 {
-                    foreach (var attrMetadata in dataSource.Metadata[otc.Value].Attributes.Where(a => a.AttributeOf == null))
+                    var typeMetadata = dataSource.Metadata[otc.Value];
+                    var entityMetadata = dataSource.Metadata[typeMetadata.LogicalName];
+
+                    foreach (var attrMetadata in entityMetadata.Attributes.Where(a => a.AttributeOf == null))
                     {
                         AddSchemaColumn(attrMetadata.LogicalName, attrMetadata.GetAttributeSqlType(dataSource, false));
 
@@ -246,7 +249,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                         AddSchemaColumn("oldvalues", DataTypeHelpers.NVarChar(Int32.MaxValue, dataSource.DefaultCollation, CollationLabel.CoercibleDefault));
                     }
 
-                    _primaryKeyColumn = PrefixWithAlias(dataSource.Metadata[otc.Value].PrimaryIdAttribute);
+                    _primaryKeyColumn = PrefixWithAlias(typeMetadata.PrimaryIdAttribute);
                 }
             }
             else if (message.OutputParameters.Count > 0)

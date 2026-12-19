@@ -26,11 +26,42 @@ namespace MarkMpn.Sql4Cds.TestsBase.NetCore
 
         public OrganizationResponse Execute(OrganizationRequest request, IXrmFakedContext ctx)
         {
+            EntityMetadata ToEntityMetadata(string logicalName)
+            {
+                var entity = _metadata[logicalName];
+                var relationships = _metadata.Relationships[logicalName];
+
+                var fullEntity = new EntityMetadata
+                {
+                    LogicalName = entity.LogicalName,
+                    LogicalCollectionName = entity.LogicalCollectionName,
+                    DisplayCollectionName = entity.DisplayCollectionName,
+                    DisplayName = entity.DisplayName,
+                    Description = entity.Description,
+                    DataProviderId = entity.DataProviderId
+                };
+
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.EnforceStateTransitions))?.SetValue(fullEntity, entity.EnforceStateTransitions);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.IsArchivalEnabled))?.SetValue(fullEntity, entity.IsArchivalEnabled);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.IsIntersect))?.SetValue(fullEntity, entity.IsIntersect);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.IsRetentionEnabled))?.SetValue(fullEntity, entity.IsRetentionEnabled);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.ObjectTypeCode))?.SetValue(fullEntity, entity.ObjectTypeCode);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.EntitySetName))?.SetValue(fullEntity, entity.EntitySetName);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.PrimaryNameAttribute))?.SetValue(fullEntity, entity.PrimaryNameAttribute);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.PrimaryIdAttribute))?.SetValue(fullEntity, entity.PrimaryIdAttribute);
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes))?.SetValue(fullEntity, entity.Attributes?.ToArray() ?? Array.Empty<AttributeMetadata>());
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.OneToManyRelationships))?.SetValue(fullEntity, relationships?.OneToManyRelationships?.ToArray() ?? Array.Empty<OneToManyRelationshipMetadata>());
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.ManyToOneRelationships))?.SetValue(fullEntity, relationships?.ManyToOneRelationships?.ToArray() ?? Array.Empty<OneToManyRelationshipMetadata>());
+                typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.ManyToManyRelationships))?.SetValue(fullEntity, relationships?.ManyToManyRelationships?.ToArray() ?? Array.Empty<ManyToManyRelationshipMetadata>());
+
+                return fullEntity;
+            }
+
             var metadata = new EntityMetadataCollection
                 {
-                    _metadata["account"],
-                    _metadata["contact"],
-                    _metadata["new_customentity"]
+                    ToEntityMetadata("account"),
+                    ToEntityMetadata("contact"),
+                    ToEntityMetadata("new_customentity")
                 };
 
             foreach (var entity in metadata)

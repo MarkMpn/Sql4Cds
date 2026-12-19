@@ -667,7 +667,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             });
         }
 
-        private List<string> GetRetrieveOptions(EntityMetadata info, ColumnSet columns, List<string> expansions)
+        private List<string> GetRetrieveOptions(EntityMetadataInfo info, ColumnSet columns, List<string> expansions)
         {
             columns = columns ?? new ColumnSet();
             if (columns.AttributeExpressions.Count > 0)
@@ -687,12 +687,12 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             return options;
         }
 
-        private static string GetRetrieveProperty(EntityMetadata info, string name)
+        private static string GetRetrieveProperty(EntityMetadataInfo info, string name)
         {
             return info.GetAttribute(name).IsLookup() ? "_" + name + "_value" : name;
         }
 
-        private static string GetRelatedFilter(FilterExpression filter, EntityMetadata info)
+        private static string GetRelatedFilter(FilterExpression filter, EntityMetadataInfo info)
         {
             if (filter == null)
                 return null;
@@ -749,7 +749,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
         private (string navigationProperty, bool isCollection, string relatedEntity) GetAssociationNavigationProperty(EntityReference target, Relationship relationship)
         {
             var entity = Metadata[target.LogicalName];
-            var manyToMany = entity.ManyToManyRelationships?.FirstOrDefault(r =>
+            var relationships = Metadata.Relationships[target.LogicalName];
+
+            var manyToMany = relationships.ManyToManyRelationships?.FirstOrDefault(r =>
                 String.Equals(r.SchemaName, relationship.SchemaName, StringComparison.OrdinalIgnoreCase));
 
             if (manyToMany != null)
@@ -767,8 +769,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
                     ? manyToMany.Entity2LogicalName : manyToMany.Entity1LogicalName);
             }
 
-            var rel = (entity.OneToManyRelationships ?? Array.Empty<OneToManyRelationshipMetadata>())
-                .Concat(entity.ManyToOneRelationships ?? Array.Empty<OneToManyRelationshipMetadata>())
+            var rel = (relationships.OneToManyRelationships ?? Array.Empty<OneToManyRelationshipMetadata>())
+                .Concat(relationships.ManyToOneRelationships ?? Array.Empty<OneToManyRelationshipMetadata>())
                 .FirstOrDefault(r => String.Equals(r.SchemaName, relationship.SchemaName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new NotSupportedException($"Cannot find relationship {relationship.SchemaName} for {target.LogicalName}");
             bool targetIsReferenced;

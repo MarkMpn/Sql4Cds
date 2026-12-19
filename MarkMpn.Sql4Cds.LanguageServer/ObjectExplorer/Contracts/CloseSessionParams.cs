@@ -1,4 +1,6 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
 {
     /// <summary>
     /// Parameters to the <see cref="CloseSessionRequest"/>.
@@ -9,6 +11,6 @@
         /// The Id returned from a <see cref="CreateSessionRequest"/>. This
         /// is used to disambiguate between different trees. 
         /// </summary>
-        public string SessionId { get; set; }
+        public Uri SessionId { get; set; }
     }
 }

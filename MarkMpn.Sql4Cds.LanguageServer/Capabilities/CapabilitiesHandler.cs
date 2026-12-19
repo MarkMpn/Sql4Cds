@@ -96,7 +96,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Capabilities
 
 ";
 
-        public CapabilitiesResult HandleCapabilities(CapabilitiesRequest request)
+        public CapabilitiesResult HandleCapabilities(CapabilitiesParams request)
         {
             var currentVersion = Assembly.GetExecutingAssembly().GetName().Version;
             _ = _lsp.NotifyAsync(Methods.WindowLogMessage, new LogMessageParams

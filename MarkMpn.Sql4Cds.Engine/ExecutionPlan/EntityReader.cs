@@ -16,7 +16,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
     /// </summary>
     class EntityReader
     {
-        private readonly EntityMetadata _metadata;
+        private readonly EntityMetadataInfo _metadata;
         private readonly DataTable _dataTable;
         private readonly NodeCompilationContext _context;
         private readonly DataSource _dataSource;
@@ -137,7 +137,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// <param name="dataSource">The data source the DML operation will be performed in </param>
         /// <param name="statement">The DML statement that is being validated/executed</param>
         /// <param name="target">The table that is being modified</param>
-        public EntityReader(EntityMetadata metadata,
+        public EntityReader(EntityMetadataInfo metadata,
             NodeCompilationContext context,
             DataSource dataSource,
             DataModificationStatement statement,
@@ -186,7 +186,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             DataModificationStatement statement,
             NamedTableReference target,
             IExecutionPlanNodeInternal source)
-            : this((EntityMetadata)null, context, dataSource, statement, target, source)
+            : this((EntityMetadataInfo)null, context, dataSource, statement, target, source)
         {
             _dataTable = dataTable;
         }
@@ -202,10 +202,20 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// <returns></returns>
         public string[] GetPrimaryKeyFields(out bool isIntersect)
         {
-            return GetPrimaryKeyFields(_metadata, _dataTable, out isIntersect);
+            EntityRelationshipMetadataInfo relationships = null;
+
+            if (_metadata != null)
+                relationships = _dataSource.Metadata.Relationships[_metadata.LogicalName];
+
+            return GetPrimaryKeyFields(_metadata, relationships, _dataTable, out isIntersect);
         }
 
-        public static string[] GetPrimaryKeyFields(EntityMetadata metadata, DataTable dataTable, out bool isIntersect)
+        public static string[] GetPrimaryKeyFields(EntityMetadataInfo metadata, DataTable dataTable, out bool isIntersect)
+        {
+            return GetPrimaryKeyFields(metadata, null, dataTable, out isIntersect);
+        }
+
+        public static string[] GetPrimaryKeyFields(EntityMetadataInfo metadata, EntityRelationshipMetadataInfo relationships, DataTable dataTable, out bool isIntersect)
         {
             if (dataTable != null)
             {
@@ -221,7 +231,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
             if (metadata.IsIntersect == true)
             {
-                var relationship = metadata.ManyToManyRelationships.Single();
+                var relationship = relationships?.ManyToManyRelationships?.Single();
+                if (relationship == null)
+                    throw new InvalidOperationException($"No many-to-many relationship metadata available for intersect entity {metadata.LogicalName}");
+
                 isIntersect = true;
                 return new[] { relationship.Entity1IntersectAttribute, relationship.Entity2IntersectAttribute };
             }
@@ -245,7 +258,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 // Elastic tables need the partitionid as part of the primary key
                 return new[] { metadata.PrimaryIdAttribute, "partitionid" };
             }
-            
+
             if (metadata.LogicalName == "activitypointer")
                 return new[] { "activityid", "activitytypecode" };
 
