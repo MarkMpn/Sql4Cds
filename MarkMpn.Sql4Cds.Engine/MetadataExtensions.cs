@@ -39,7 +39,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <param name="virtualAttributeLogicalName">The name of the virtual attribute to get the details for</param>
         /// <param name="suffix">The suffix of the virtual attribute</param>
         /// <returns>The metadata of the underlying attribute, or <see langword="null"/> if no virtual attribute is found</returns>
-        public static AttributeMetadata FindBaseAttributeFromVirtualAttribute(this EntityMetadata entity, string virtualAttributeLogicalName, out string suffix)
+        public static AttributeMetadata FindBaseAttributeFromVirtualAttribute(this EntityMetadataInfo entity, string virtualAttributeLogicalName, out string suffix)
         {
             if (entity.Attributes.Any(a => a.LogicalName.Equals(virtualAttributeLogicalName, StringComparison.OrdinalIgnoreCase) && a.AttributeOf == null))
             {
@@ -74,7 +74,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 yield return virtualAttribute;
         }
 
-        public static IEnumerable<VirtualAttribute> GetVirtualAttributes(this AttributeMetadata attrMetadata, EntityMetadata entity, DataSource dataSource, bool writeable)
+        public static IEnumerable<VirtualAttribute> GetVirtualAttributes(this AttributeMetadata attrMetadata, EntityMetadataInfo entity, DataSource dataSource, bool writeable)
         {
             var suffixesInUse = entity.Attributes
                 .Where(a => a.LogicalName != attrMetadata.LogicalName && a.LogicalName.StartsWith(attrMetadata.LogicalName) && a.AttributeOf == null)
@@ -258,7 +258,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 if (attrMetadata.LogicalName.StartsWith("address"))
                 {
                     var parts = attrMetadata.LogicalName.Split('_');
-                    if (parts.Length == 2 && Int32.TryParse(parts[0].Substring(7), out _) && dataSource.Metadata.TryGetValue("customeraddress", out var addressMetadata))
+                    if (parts.Length == 2 && Int32.TryParse(parts[0].Substring(7), out _) && dataSource.Metadata.TryGetEntity("customeraddress", out var addressMetadata))
                     {
                         // Attribute is e.g. address1_postalcode. Get the equivalent attribute from the customeraddress
                         // entity as it can have very different max length

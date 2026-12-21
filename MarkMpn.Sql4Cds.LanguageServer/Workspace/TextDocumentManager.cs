@@ -7,14 +7,14 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Workspace
 {
     class TextDocumentManager
     {
-        private ConcurrentDictionary<string, string> _contents;
+        private ConcurrentDictionary<Uri, string> _contents;
 
         public TextDocumentManager()
         {
-            _contents = new ConcurrentDictionary<string, string>();
+            _contents = new ConcurrentDictionary<Uri, string>();
         }
 
-        public void SetContent(string documentUri, string content)
+        public void SetContent(Uri documentUri, string content)
         {
             if (content == null)
                 _contents.TryRemove(documentUri, out _);
@@ -22,7 +22,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Workspace
                 _contents[documentUri] = content;
         }
 
-        public string GetContent(string documentUri)
+        public string GetContent(Uri documentUri)
         {
             return _contents[documentUri];
         }

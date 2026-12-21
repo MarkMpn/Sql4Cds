@@ -1,3 +1,4 @@
+using System;
 using MarkMpn.Sql4Cds.LanguageServer.Capabilities;
 using MarkMpn.Sql4Cds.LanguageServer.Capabilities.Contracts;
 using MarkMpn.Sql4Cds.LanguageServer.Connection;
@@ -35,12 +36,12 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             manager._dataSources[_dataSource.Name] = new DataSourceWithInfo(_dataSource.Connection, "https://contoso.crm.dynamics.com", null, _dataSource.Name);
             foreach (var owner in new[] { "test://editor/1", "test://editor/2" })
             {
-                manager._connectedDataSource[owner] = _dataSource.Name;
-                var connection = manager.GetConnection(owner).Connection;
+                manager._connectedDataSource[new Uri(owner)] = _dataSource.Name;
+                var connection = manager.GetConnection(new Uri(owner)).Connection;
                 using (connection)
                 {
                     Assert.AreEqual(expected, connection.ApplicationName);
-                    Assert.AreSame(connection, manager.GetConnection(owner).Connection);
+                    Assert.AreSame(connection, manager.GetConnection(new Uri(owner)).Connection);
                 }
             }
         }

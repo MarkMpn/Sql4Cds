@@ -49,9 +49,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 
         private TypeConvertor()
         {
-
         }
-
 
         /// <summary>
         /// Convert TSQL type to .Net data type

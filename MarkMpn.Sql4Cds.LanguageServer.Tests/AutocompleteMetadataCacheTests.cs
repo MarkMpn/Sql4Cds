@@ -52,9 +52,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) + ".json.gz");
         }
 
-        private static EntityMetadata[] WaitForEntities(IAttributeMetadataCache cache)
+        private static EntityMetadataInfo[] WaitForEntities(IAttributeMetadataCache cache)
         {
-            EntityMetadata[] entities = null;
+            EntityMetadataInfo[] entities = null;
             Assert.IsTrue(SpinWait.SpinUntil(() =>
             {
                 entities = cache.GetAllEntities().ToArray();
@@ -213,11 +213,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             {
                 var service = new MetadataService { AllowDownloads = run == 0 };
                 var cache = Cache(service);
-                EntityMetadata metadata = null;
+                EntityMetadataInfo metadata = null;
                 if (run == 0)
-                    Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetMinimalData("account", out metadata), TimeSpan.FromSeconds(10)));
+                    Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetEntity("account", out metadata), TimeSpan.FromSeconds(10)));
                 else
-                    Assert.IsTrue(cache.TryGetMinimalData("account", out metadata));
+                    Assert.IsTrue(cache.TryGetEntity("account", out metadata));
                 Assert.AreEqual("Account", metadata.DisplayName.LocalizedLabels.Single().Label);
                 Assert.AreEqual("name", metadata.Attributes.Single().LogicalName);
                 Assert.AreEqual(run == 0 ? 1 : 0, service.FullEntityLoads);
@@ -253,7 +253,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 Assert.AreEqual(0, cache.GetAllEntities().Count());
                 Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(5)));
                 Assert.AreEqual(0, cache.TryGetRecycleBinEntities().Length);
-                Assert.IsFalse(cache.TryGetMinimalData("account", out var metadata));
+                Assert.IsFalse(cache.TryGetEntity("account", out var metadata));
                 Assert.IsNull(metadata);
                 Assert.AreEqual(0, service.FullEntityLoads);
                 Assert.AreEqual(0, service.EntityListLoads);
@@ -264,7 +264,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 release.Set();
                 WaitForEntities(cache);
                 WaitForRecycleBin(cache);
-                Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetMinimalData("account", out _), TimeSpan.FromSeconds(10)));
+                Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetEntity("account", out _), TimeSpan.FromSeconds(10)));
             }
         }
 
@@ -272,12 +272,12 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
         public void StaleMinimalDataStartsBackgroundRefresh()
         {
             var cache = Cache(new MetadataService { Stamp = "1!first" });
-            Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetMinimalData("account", out _), TimeSpan.FromSeconds(10)));
+            Assert.IsTrue(SpinWait.SpinUntil(() => cache.TryGetEntity("account", out _), TimeSpan.FromSeconds(10)));
             var changed = new MetadataService { Stamp = "2!second" };
             var nextCache = Cache(changed);
-            Assert.IsFalse(nextCache.TryGetMinimalData("account", out _));
+            Assert.IsFalse(nextCache.TryGetEntity("account", out _));
             Assert.AreEqual(1, changed.StampLoads);
-            Assert.IsTrue(SpinWait.SpinUntil(() => nextCache.TryGetMinimalData("account", out _), TimeSpan.FromSeconds(10)));
+            Assert.IsTrue(SpinWait.SpinUntil(() => nextCache.TryGetEntity("account", out _), TimeSpan.FromSeconds(10)));
             Assert.AreEqual(1, changed.FullEntityLoads);
         }
 
@@ -468,6 +468,19 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
 
                 if (request is RetrieveMetadataChangesRequest list)
                 {
+                    var queryProperty = list.Query?.Criteria?.Conditions?.SingleOrDefault()?.PropertyName;
+
+                    if (queryProperty == nameof(EntityMetadata.LogicalName) && list.Query.AttributeQuery != null)
+                    {
+                        Interlocked.Increment(ref FullEntityLoads);
+                        if (!AllowDownloads)
+                            throw new InvalidOperationException("Entity metadata should have been read from disk");
+
+                        var fullEntityResponse = new RetrieveMetadataChangesResponse();
+                        fullEntityResponse.Results["EntityMetadata"] = new EntityMetadataCollection { Entity(true) };
+                        return fullEntityResponse;
+                    }
+
                     var calls = Interlocked.Increment(ref EntityListLoads);
                     ListStarted?.Set();
                     if (Release != null && !Release.Wait(TimeSpan.FromSeconds(10)))

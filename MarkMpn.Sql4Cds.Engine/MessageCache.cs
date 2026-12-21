@@ -230,7 +230,7 @@ namespace MarkMpn.Sql4Cds.Engine
                 RemoveMissingAttributes(childLink, metadata);
         }
 
-        private void RemoveMissingAttributes(EntityMetadata metadata, ColumnSet columns)
+        private void RemoveMissingAttributes(EntityMetadataInfo metadata, ColumnSet columns)
         {
             for (var i = columns.Columns.Count - 1; i >= 0; i--)
             {

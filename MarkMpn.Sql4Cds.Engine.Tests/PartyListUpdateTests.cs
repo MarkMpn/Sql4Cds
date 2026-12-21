@@ -20,17 +20,6 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         [DataRow(true, false, false, true)]
         public void OnlyWebApiUpdatesIncludeUnchangedPartyLists(bool webApi, bool clear, bool multiple, bool alias)
         {
-            var metadata = _localDataSource.Metadata["account"];
-            var parties = new[] { "from", "to", "cc" }.Select(name =>
-            {
-                var attribute = new LookupAttributeMetadata { LogicalName = name, Targets = new[] { "contact" } };
-                attribute.SetSealedPropertyValue(nameof(attribute.AttributeType), AttributeTypeCode.PartyList);
-                attribute.SetSealedPropertyValue(nameof(attribute.IsValidForUpdate), true);
-                attribute.SetSealedPropertyValue(nameof(attribute.IsValidForRead), true);
-                attribute.SetSealedPropertyValue(nameof(attribute.ColumnNumber), 100);
-                return attribute;
-            }).ToArray();
-            metadata.SetSealedPropertyValue(nameof(metadata.Attributes), metadata.Attributes.Concat(parties).ToArray());
             var service = new PartyService(_service, webApi);
             _localDataSources["local"] = new FakeXrmDataSource("local", service, _localDataSource.Metadata, _localDataSource.TableSizeCache, _localDataSource.MessageCache);
             using (var connection = new Sql4CdsConnection(_localDataSources))

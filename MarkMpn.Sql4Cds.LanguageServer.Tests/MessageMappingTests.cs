@@ -237,9 +237,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 ["EntitySetName"] = "systemusers", ["PrimaryIdAttribute"] = "systemuserid"
             });
             Assert.AreSame(provider[8], provider[8]);
-            Assert.AreSame(provider[8], provider["systemuser"]);
+            Assert.AreEqual(provider["systemuser"].LogicalName, provider[8].LogicalName);
             provider = MetadataTestHelper.Cache();
-            Assert.ThrowsException<FaultException>(() => _ = provider[8]);
+            Assert.ThrowsException<FaultException<OrganizationServiceFault>>(() => _ = provider[8]);
         }
 
         private static WebApiResponse Response(JObject json) => new WebApiResponse { Status = 200, Body = json.ToString() };

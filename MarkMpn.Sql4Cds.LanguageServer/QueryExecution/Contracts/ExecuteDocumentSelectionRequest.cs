@@ -2,7 +2,7 @@
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
-    public class ExecuteDocumentSelectionRequest
+    static class ExecuteDocumentSelectionRequest
     {
         public const string MessageName = "query/executeDocumentSelection";
 

@@ -71,9 +71,18 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                     var clone = (PptbOrganizationService)service.Clone();
                     Assert.AreSame(cache, clone.Metadata);
                     Assert.AreSame(service.Serializer, clone.Serializer);
-                    var metadata = byObjectTypeCode ? cache[1] : cache["account"];
-                    Assert.AreSame(metadata, cache["account"]);
-                    Assert.AreSame(metadata, cache[1]);
+                    if (byObjectTypeCode)
+                    {
+                        var typeMetadata = cache[1];
+                        Assert.AreEqual("account", typeMetadata.LogicalName);
+                        Assert.AreEqual(typeMetadata.LogicalName, cache["account"].LogicalName);
+                    }
+                    else
+                    {
+                        var metadata = cache["account"];
+                        Assert.AreSame(metadata, cache["account"]);
+                        Assert.AreEqual(metadata.LogicalName, cache[1].LogicalName);
+                    }
 
                     var contactId = Guid.NewGuid();
                     var json = clone.Serializer.Serialize(new Entity("account")
@@ -106,7 +115,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                     CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, entity.GetAttributeValue<byte[]>("image"));
                     Assert.AreEqual(12.5m, entity.GetAttributeValue<Money>("revenue").Value);
                     Assert.AreEqual(new DateTime(2026, 10, 16), entity.GetAttributeValue<DateTime>("anniversary"));
-                    Assert.AreEqual(run == 0 ? 3 : 1, transport.Queries.Count);
+                    Assert.AreEqual(run == 0 ? (byObjectTypeCode ? 5 : 4) : 1, transport.Queries.Count);
                     Assert.AreEqual(1, transport.Queries.Count(q => q["Properties"]["PropertyNames"] is JArray properties &&
                         properties.Values<string>().SequenceEqual(new[] { "MetadataId" })));
                 }

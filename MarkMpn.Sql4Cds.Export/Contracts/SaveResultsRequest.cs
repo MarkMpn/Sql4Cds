@@ -4,6 +4,8 @@
 //
 
 
+using System;
+
 namespace MarkMpn.Sql4Cds.Export.Contracts
 {
     /// <summary>
@@ -29,7 +31,7 @@ namespace MarkMpn.Sql4Cds.Export.Contracts
         /// <summary>
         /// URI for the editor that called save results
         /// </summary>
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
 
         /// <summary>
         /// Start index of the selected rows (inclusive)

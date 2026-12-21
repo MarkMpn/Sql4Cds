@@ -286,6 +286,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (!sourceSchema.ContainsColumn(sourceColumn, out var normalized))
                 return;
 
+            outputColumn = outputColumn.EscapeIdentifier();
+
             var mapped = $"{escapedAlias}.{outputColumn}";
             schema[mapped] = sourceSchema.Schema[normalized].NotCalculated().Wildcardable();
             mappings[normalized] = mapped;

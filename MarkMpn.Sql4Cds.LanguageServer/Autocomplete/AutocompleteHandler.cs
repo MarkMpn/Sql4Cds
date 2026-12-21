@@ -41,10 +41,10 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
 
         public SumType<CompletionItem[], CompletionList>? HandleCompletion(CompletionParams request)
         {
-            var doc = _doc.GetContent(request.TextDocument.Uri.ToString());
+            var doc = _doc.GetContent(request.TextDocument.Uri);
             var lines = doc.Split('\n');
             var pos = lines.Take(request.Position.Line).Sum(line => line.Length + 1) + request.Position.Character - 1;
-            var con = _con.GetConnection(request.TextDocument.Uri.ToString());
+            var con = _con.GetConnection(request.TextDocument.Uri);
 
             if (con == null)
                 return Array.Empty<CompletionItem>();
@@ -65,7 +65,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
 
         public Hover HandleHover(TextDocumentPositionParams request)
         {
-            var doc = _doc.GetContent(request.TextDocument.Uri.ToString());
+            var doc = _doc.GetContent(request.TextDocument.Uri);
             var lines = doc.Split('\n');
             var pos = lines.Take(request.Position.Line).Sum(line => line.Length + 1) + request.Position.Character;
             var wordEnd = new Regex("\\b", RegexOptions.None, TimeSpan.FromSeconds(1)).Match(doc, pos + 1);
@@ -73,7 +73,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
             if (!wordEnd.Success)
                 return null;
 
-            var con = _con.GetConnection(request.TextDocument.Uri.ToString());
+            var con = _con.GetConnection(request.TextDocument.Uri);
 
             if (con == null)
                 return null;
@@ -158,7 +158,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
 
         private SignatureHelp HandleSignatureHelp(SignatureHelpParams request)
         {
-            var doc = _doc.GetContent(request.TextDocument.Uri.ToString());
+            var doc = _doc.GetContent(request.TextDocument.Uri);
             var lines = doc.Split('\n');
             var pos = lines.Take(request.Position.Line).Sum(line => line.Length + 1) + request.Position.Character;
 
@@ -177,7 +177,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Autocomplete
                         var wordLength = new Regex("\\b", RegexOptions.None, TimeSpan.FromSeconds(1)).Match(new string(doc.Substring(0, i).Reverse().ToArray()), 1).Index;
                         var wordStart = i - wordLength;
                         var functionName = doc.Substring(wordStart, wordLength);
-                        var con = _con.GetConnection(request.TextDocument.Uri.ToString());
+                        var con = _con.GetConnection(request.TextDocument.Uri);
 
                         if (con == null)
                             return null;

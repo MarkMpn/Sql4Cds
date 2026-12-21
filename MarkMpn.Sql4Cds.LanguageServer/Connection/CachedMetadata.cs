@@ -12,17 +12,27 @@ using Microsoft.Xrm.Sdk.Metadata.Query;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 {
-    internal class CachedMetadata : IAttributeMetadataCache
+    internal class CachedMetadata : IAttributeMetadataCache, IRelationshipMetadataCache
     {
-        private readonly IOrganizationService _org;
+        private const string PrefixName = "name:";
+        private const string PrefixOtc = "otc:";
+        private const string SuffixEntity = ":entity";
+        private const string SuffixAttributeText = ":attributetext";
+        private const string SuffixRelationships = ":relationships";
+
         private readonly AttributeMetadataCache _defaultCache;
         private volatile bool _cacheUnavailable = true;
-        private volatile EntityMetadata[] _autocompleteCache;
+        private volatile EntityMetadataInfo[] _autocompleteCache;
         private readonly PersistentMetadataCache _persistentMetadataCache;
         private readonly Guid _orgId;
         private readonly Lazy<string> _version;
-        private readonly ConcurrentDictionary<string, Lazy<EntityMetadata>> _lazyEntities = new ConcurrentDictionary<string, Lazy<EntityMetadata>>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, Task> _lazyLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, Lazy<EntityMetadataInfo>> _lazyEntities = new ConcurrentDictionary<string, Lazy<EntityMetadataInfo>>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, Lazy<EntityRelationshipMetadataInfo>> _lazyRelationships = new ConcurrentDictionary<string, Lazy<EntityRelationshipMetadataInfo>>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>> _lazyAttributeTextMetadata = new ConcurrentDictionary<string, Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<int, Lazy<EntityTypeMetadataInfo>> _lazyEntityTypes = new ConcurrentDictionary<int, Lazy<EntityTypeMetadataInfo>>();
+        private readonly Dictionary<string, Task> _entityLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task> _relationshipLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task> _attributeTextLoading = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
         private readonly object _backgroundLoadLock = new object();
         private readonly SemaphoreSlim _backgroundLoader = new SemaphoreSlim(1);
         private readonly object _autocompleteLock = new object();
@@ -32,7 +42,6 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
         public CachedMetadata(IOrganizationService org, PersistentMetadataCache persistentMetadataCache, Guid orgId, string version)
         {
-            _org = org;
             _defaultCache = new AttributeMetadataCache(org);
             _persistentMetadataCache = persistentMetadataCache;
             _orgId = orgId;
@@ -62,15 +71,17 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                 LazyThreadSafetyMode.ExecutionAndPublication);
         }
 
-        public EntityMetadata this[string name]
+        public IRelationshipMetadataCache Relationships => this;
+
+        public EntityMetadataInfo this[string name]
         {
             get
             {
-                return GetLazyEntity("name:" + name.ToLowerInvariant(), () => _defaultCache[name]);
+                return GetLazyEntity(PrefixName + name.ToLowerInvariant() + SuffixEntity, () => _defaultCache[name]);
             }
         }
 
-        public EntityMetadata this[int otc]
+        public EntityTypeMetadataInfo this[int otc]
         {
             get
             {
@@ -78,46 +89,186 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                     .Where(e => e.IsValueCreated)
                     .Select(e => e.Value)
                     .FirstOrDefault(e => e.ObjectTypeCode == otc);
-                return loaded ?? GetLazyEntity("otc:" + otc, () => _defaultCache[otc]);
+
+                if (loaded != null)
+                    return loaded;
+
+                var entry = _lazyEntityTypes.GetOrAdd(otc, otcInner => new Lazy<EntityTypeMetadataInfo>(
+                    () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, PrefixOtc + otcInner, 3, () => _defaultCache[otcInner]),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
+
+                try
+                {
+                    return entry.Value;
+                }
+                catch
+                {
+                    _lazyEntityTypes.TryRemove(otc, out _);
+                    throw;
+                }
             }
         }
 
-        public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata)
+        public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
         {
-            return TryGetValue(logicalName, out metadata);
+            if (TryGetEntityInternal(logicalName, out metadata))
+            {
+                return true;
+            }
+
+            metadata = null;
+            return false;
         }
 
-        public bool TryGetValue(string logicalName, out EntityMetadata metadata)
+        public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
         {
-            var entry = GetLazyEntry("name:" + logicalName.ToLowerInvariant(), () => _defaultCache[logicalName]);
+            return GetLazyAttributeTextMetadata(PrefixName + logicalName.ToLowerInvariant() + SuffixAttributeText, () => LoadAttributeTextMetadata(logicalName));
+        }
+
+        public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+        {
+            var key = PrefixName + logicalName.ToLowerInvariant() + SuffixAttributeText;
+            var entry = GetLazyAttributeTextMetadataEntry(key, () => LoadAttributeTextMetadata(logicalName));
+
             if (entry.IsValueCreated)
             {
                 lock (_backgroundLoadLock)
-                    _lazyLoading.Remove(logicalName);
+                    _attributeTextLoading.Remove(logicalName);
+
                 metadata = entry.Value;
                 return true;
             }
 
             lock (_backgroundLoadLock)
             {
-                if (!_lazyLoading.TryGetValue(logicalName, out var load) || load.IsCompleted)
+                if (!_attributeTextLoading.TryGetValue(logicalName, out var load) || load.IsCompleted)
                 {
-                    var key = "name:" + logicalName.ToLowerInvariant();
-                    if (_persistentMetadataCache.TryGetLazyMetadata(_orgId, () => _version.Value, key, 2, out metadata))
+                    if (_persistentMetadataCache.TryGetLazyMetadata(_orgId, () => _version.Value, key, 1, out metadata))
                     {
                         var cached = metadata;
-                        var diskEntry = new Lazy<EntityMetadata>(() => cached, LazyThreadSafetyMode.ExecutionAndPublication);
+                        var diskEntry = new Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(() => cached, LazyThreadSafetyMode.ExecutionAndPublication);
+                        _ = diskEntry.Value;
+                        _lazyAttributeTextMetadata[key] = diskEntry;
+                        return true;
+                    }
+
+                    _attributeTextLoading[logicalName] = LoadLazyAttributeTextMetadataAsync(logicalName);
+                }
+            }
+
+            metadata = null;
+            return false;
+        }
+
+        public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
+        {
+            if (TryGetRelationshipInternal(logicalName, out metadata))
+                return true;
+
+            metadata = null;
+            return false;
+        }
+
+        EntityRelationshipMetadataInfo IRelationshipMetadataCache.this[string logicalName]
+        {
+            get
+            {
+                return GetLazyRelationship(PrefixName + logicalName.ToLowerInvariant() + SuffixRelationships, () => _defaultCache.Relationships[logicalName]);
+            }
+        }
+
+        private async Task LoadLazyAttributeTextMetadataAsync(string logicalName)
+        {
+            await _backgroundLoader.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _ = GetLazyAttributeTextMetadata(PrefixName + logicalName.ToLowerInvariant() + SuffixAttributeText, () => LoadAttributeTextMetadata(logicalName));
+            }
+            catch (Exception ex)
+            {
+                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + SuffixAttributeText, ex);
+            }
+            finally
+            {
+                _backgroundLoader.Release();
+            }
+        }
+
+        private bool TryGetEntityInternal(string logicalName, out EntityMetadataInfo metadata)
+        {
+            var key = PrefixName + logicalName.ToLowerInvariant() + SuffixEntity;
+            var entry = GetLazyEntry(key, () => _defaultCache[logicalName]);
+
+            if (entry.IsValueCreated)
+            {
+                lock (_backgroundLoadLock)
+                    _entityLoading.Remove(logicalName);
+
+                metadata = entry.Value;
+                return true;
+            }
+
+            lock (_backgroundLoadLock)
+            {
+                if (!_entityLoading.TryGetValue(logicalName, out var load) || load.IsCompleted)
+                {
+                    if (_persistentMetadataCache.TryGetLazyMetadata(_orgId, () => _version.Value, key, 4, out metadata))
+                    {
+                        var cached = metadata;
+                        var diskEntry = new Lazy<EntityMetadataInfo>(() => cached, LazyThreadSafetyMode.ExecutionAndPublication);
                         _ = diskEntry.Value;
                         _lazyEntities[key] = diskEntry;
                         if (cached.ObjectTypeCode != null)
-                            _lazyEntities.TryAdd("otc:" + cached.ObjectTypeCode.Value, diskEntry);
+                            _lazyEntityTypes.TryAdd(cached.ObjectTypeCode.Value, new Lazy<EntityTypeMetadataInfo>(() => cached, LazyThreadSafetyMode.ExecutionAndPublication));
                         return true;
                     }
-                    _lazyLoading[logicalName] = LoadLazyEntityAsync(logicalName);
+
+                    _entityLoading[logicalName] = LoadLazyEntityAsync(logicalName);
                 }
             }
+
             metadata = null;
             return false;
+        }
+
+        private bool TryGetRelationshipInternal(string logicalName, out EntityRelationshipMetadataInfo metadata)
+        {
+            var key = PrefixName + logicalName.ToLowerInvariant() + SuffixRelationships;
+            var entry = GetLazyRelationshipEntry(key, () => _defaultCache.Relationships[logicalName]);
+
+            if (entry.IsValueCreated)
+            {
+                lock (_backgroundLoadLock)
+                    _relationshipLoading.Remove(logicalName);
+
+                metadata = entry.Value;
+                return true;
+            }
+
+            lock (_backgroundLoadLock)
+            {
+                if (!_relationshipLoading.TryGetValue(logicalName, out var load) || load.IsCompleted)
+                {
+                    if (_persistentMetadataCache.TryGetLazyMetadata(_orgId, () => _version.Value, key, 1, out metadata))
+                    {
+                        var cached = metadata;
+                        var diskEntry = new Lazy<EntityRelationshipMetadataInfo>(() => cached, LazyThreadSafetyMode.ExecutionAndPublication);
+                        _ = diskEntry.Value;
+                        _lazyRelationships[key] = diskEntry;
+                        return true;
+                    }
+
+                    _relationshipLoading[logicalName] = LoadLazyRelationshipAsync(logicalName);
+                }
+            }
+
+            metadata = null;
+            return false;
+        }
+
+        private IReadOnlyDictionary<string, AttributeTextMetadataInfo> LoadAttributeTextMetadata(string logicalName)
+        {
+            return _defaultCache.GetAttributeTextMetadata(logicalName);
         }
 
         public string[] RecycleBinEntities
@@ -128,6 +279,27 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                 lock (_backgroundLoadLock)
                     entities = _recycleBinEntities;
                 return entities.Value;
+            }
+        }
+
+        private Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> GetLazyAttributeTextMetadataEntry(string key, Func<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> load)
+        {
+            return _lazyAttributeTextMetadata.GetOrAdd(key, keyInner => new Lazy<IReadOnlyDictionary<string, AttributeTextMetadataInfo>>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, keyInner, 1, load),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        }
+
+        private IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetLazyAttributeTextMetadata(string key, Func<IReadOnlyDictionary<string, AttributeTextMetadataInfo>> load)
+        {
+            var entry = GetLazyAttributeTextMetadataEntry(key, load);
+            try
+            {
+                return entry.Value;
+            }
+            catch
+            {
+                _lazyAttributeTextMetadata.TryRemove(key, out _);
+                throw;
             }
         }
 
@@ -148,22 +320,39 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             }
         }
 
-        private Lazy<EntityMetadata> GetLazyEntry(string key, Func<EntityMetadata> load)
+        private async Task LoadLazyRelationshipAsync(string logicalName)
         {
-            return _lazyEntities.GetOrAdd(key, _ => new Lazy<EntityMetadata>(
-                () => _persistentMetadataCache.GetEntityMetadata(_orgId, _version.Value, key, load),
+            await _backgroundLoader.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _ = GetLazyRelationship(PrefixName + logicalName.ToLowerInvariant() + SuffixRelationships, () => _defaultCache.Relationships[logicalName]);
+            }
+            catch (Exception ex)
+            {
+                _persistentMetadataCache.ReportLazyLoadFailure(logicalName + SuffixRelationships, ex);
+            }
+            finally
+            {
+                _backgroundLoader.Release();
+            }
+        }
+
+        private Lazy<EntityMetadataInfo> GetLazyEntry(string key, Func<EntityMetadataInfo> load)
+        {
+            return _lazyEntities.GetOrAdd(key, keyInner => new Lazy<EntityMetadataInfo>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, keyInner, 4, load),
                 LazyThreadSafetyMode.ExecutionAndPublication));
         }
 
-        private EntityMetadata GetLazyEntity(string key, Func<EntityMetadata> load)
+        private EntityMetadataInfo GetLazyEntity(string key, Func<EntityMetadataInfo> load)
         {
             var entry = GetLazyEntry(key, load);
             try
             {
                 var entity = entry.Value;
-                _lazyEntities.TryAdd("name:" + entity.LogicalName.ToLowerInvariant(), entry);
+                _lazyEntities.TryAdd(PrefixName + entity.LogicalName.ToLowerInvariant() + SuffixEntity, entry);
                 if (entity.ObjectTypeCode != null)
-                    _lazyEntities.TryAdd("otc:" + entity.ObjectTypeCode.Value, entry);
+                    _lazyEntityTypes.TryAdd(entity.ObjectTypeCode.Value, new Lazy<EntityTypeMetadataInfo>(() => entity, LazyThreadSafetyMode.ExecutionAndPublication));
                 return entity;
             }
             catch
@@ -173,14 +362,35 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             }
         }
 
-        public IEnumerable<EntityMetadata> GetAllEntities()
+        private Lazy<EntityRelationshipMetadataInfo> GetLazyRelationshipEntry(string key, Func<EntityRelationshipMetadataInfo> load)
+        {
+            return _lazyRelationships.GetOrAdd(key, keyInner => new Lazy<EntityRelationshipMetadataInfo>(
+                () => _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, keyInner, 1, load),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        }
+
+        private EntityRelationshipMetadataInfo GetLazyRelationship(string key, Func<EntityRelationshipMetadataInfo> load)
+        {
+            var entry = GetLazyRelationshipEntry(key, load);
+            try
+            {
+                return entry.Value;
+            }
+            catch
+            {
+                _lazyRelationships.TryRemove(key, out _);
+                throw;
+            }
+        }
+
+        public IEnumerable<EntityMetadataInfo> GetAllEntities()
         {
             lock (_autocompleteLock)
             {
                 if (_cacheUnavailable && _autocompleteCache == null)
                 {
                     if (_persistentMetadataCache.TryGetLazyMetadata(
-                        _orgId, () => _version.Value, "autocomplete:entities", 2, out EntityMetadata[] cached))
+                        _orgId, () => _version.Value, "autocomplete:entities", 2, out EntityMetadataInfo[] cached))
                     {
                         _autocompleteCache = cached;
                         _cacheUnavailable = false;
@@ -188,28 +398,16 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                     }
 
                     // Start loading a basic cache in the background to use for autocomplete
-                    _autocompleteCache = Array.Empty<EntityMetadata>();
+                    _autocompleteCache = Array.Empty<EntityMetadataInfo>();
                     _cacheUnavailable = false;
 
                     var load = _autocompleteLoad = Task.Run(() =>
                     {
-                        var properties = new MetadataPropertiesExpression(
-                            nameof(EntityMetadata.LogicalName),
-                            nameof(EntityMetadata.DisplayName),
-                            nameof(EntityMetadata.Description),
-                            nameof(EntityMetadata.IsArchivalEnabled),
-                            nameof(EntityMetadata.IsRetentionEnabled),
-                            nameof(EntityMetadata.ObjectTypeCode),
-                            nameof(EntityMetadata.DataProviderId));
-
-                        EntityMetadata[] LoadEntities() => ((RetrieveMetadataChangesResponse)_org.Execute(new RetrieveMetadataChangesRequest
+                        EntityMetadataInfo[] LoadEntities()
                         {
-                            Query = new EntityQueryExpression
-                            {
-                                Properties = properties
-                            }
-                        })).EntityMetadata
-                        .ToArray();
+                            _defaultCache.EnsureAllEntitiesLoadedAsync().GetAwaiter().GetResult();
+                            return _defaultCache.GetAllEntities().ToArray();
+                        }
 
                         _autocompleteCache = _persistentMetadataCache.GetLazyMetadata(_orgId, _version.Value, "autocomplete:entities", 2, LoadEntities);
                     });
@@ -227,7 +425,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                     }, TaskScheduler.Default);
                 }
 
-                return _autocompleteCache ?? Array.Empty<EntityMetadata>();
+                return _autocompleteCache ?? Array.Empty<EntityMetadataInfo>();
             }
         }
 

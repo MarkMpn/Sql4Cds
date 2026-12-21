@@ -5,7 +5,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Admin.Contracts
     /// <summary>
     /// List databases request mapping entry 
     /// </summary>
-    public class ChangeDatabaseRequest
+    static class ChangeDatabaseRequest
     {
         public const string MessageName = "connection/changedatabase";
 

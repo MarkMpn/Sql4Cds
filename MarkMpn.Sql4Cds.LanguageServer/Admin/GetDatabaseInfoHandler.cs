@@ -6,8 +6,6 @@ using MarkMpn.Sql4Cds.Engine;
 using MarkMpn.Sql4Cds.LanguageServer.Admin.Contracts;
 using MarkMpn.Sql4Cds.LanguageServer.Connection;
 using MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts;
-using Microsoft.Crm.Sdk.Messages;
-using Microsoft.PowerPlatform.Dataverse.Client;
 using StreamJsonRpc;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.Admin
@@ -61,7 +59,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Admin
                 };
             }
 
-            if (request.OwnerUri.StartsWith("connection:"))
+            if (request.OwnerUri.Scheme == "connection")
             {
                 // Drop-down list of databases in connection widget. Needs to be displayed to show option to switch
                 // database in query tab, but doesn't have any effect on the connection itself

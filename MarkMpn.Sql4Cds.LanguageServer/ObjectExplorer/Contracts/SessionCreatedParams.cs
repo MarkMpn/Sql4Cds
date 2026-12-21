@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualStudio.LanguageServer.Protocol;
+﻿using System;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
 {
@@ -7,7 +7,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
     /// Contains success information, a <see cref="SessionId"/> to be used when
     /// requesting expansion of nodes, and a root node to display for this area.
     /// </summary>
-    public class SessionCreatedParameters
+    public class SessionCreatedParams
     {
         /// <summary>
         /// Boolean indicating if the connection was successful
@@ -18,7 +18,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
         /// Unique ID to use when sending any requests for objects in the
         /// tree under the node
         /// </summary>
-        public string SessionId { get; set; }
+        public Uri SessionId { get; set; }
 
         /// <summary>
         /// Information describing the base node in the tree
@@ -30,13 +30,5 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
         /// Error message returned from the engine for a object explorer session failure reason, if any.
         /// </summary>
         public string ErrorMessage { get; set; }
-    }
-
-    /// <summary>
-    /// Session notification mapping entry 
-    /// </summary>
-    public class CreateSessionCompleteNotification
-    {
-        public static readonly LspNotification<SessionCreatedParameters> Type = new LspNotification<SessionCreatedParameters>("objectexplorer/sessioncreated");
     }
 }

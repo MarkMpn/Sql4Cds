@@ -31,8 +31,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
         public void RecordSelectQueryQualifiesCrossInstanceReferencesAndEscapesIdentifiers()
         {
             var id = new Guid("00000000-0000-0000-0000-000000000123");
-            var entity = new EntityMetadata { LogicalName = "email" };
-            typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.PrimaryIdAttribute)).SetValue(entity, "activityid");
+            var entity = new EntityMetadataInfo { LogicalName = "email", PrimaryIdAttribute = "activityid" };
 
             Assert.AreEqual($"SELECT * FROM email WHERE activityid = '{id}'",
                 ScriptGenerator.GenerateRecordSelectQuery("Other Source", "OTHER SOURCE", entity, id));
@@ -42,7 +41,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                 ScriptGenerator.GenerateRecordSelectQuery(null, "Other Source", entity, id));
 
             entity.LogicalName = "table]name";
-            typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.PrimaryIdAttribute)).SetValue(entity, "key]name");
+            entity.PrimaryIdAttribute = "key]name";
             Assert.AreEqual($"SELECT * FROM [table]]name] WHERE [key]]name] = '{id}'",
                 ScriptGenerator.GenerateRecordSelectQuery("First", "First", entity, id));
         }
@@ -156,10 +155,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             var update = ObjectExplorerScriptGenerator.Generate(dataSource, ordering, "Table", "dbo", "account", "UPDATE");
             var delete = ObjectExplorerScriptGenerator.Generate(dataSource, ordering, "Table", "dbo", "account", "DELETE");
 
-            Assert.AreEqual(ScriptGenerator.GenerateSelectQuery("dbo", entity, null, dataSource, ordering), select);
-            Assert.AreEqual(ScriptGenerator.GenerateSelectQuery("dbo", entity, 1000, dataSource, ordering), top);
-            Assert.AreEqual(ScriptGenerator.GenerateInsertQuery("dbo", entity, dataSource, ordering), insert);
-            Assert.AreEqual(ScriptGenerator.GenerateUpdateQuery("dbo", entity, dataSource, ordering), update);
+            var entityInfo = EntityMetadataInfo.FromEntityMetadata(entity);
+            Assert.AreEqual(ScriptGenerator.GenerateSelectQuery("dbo", entityInfo, null, dataSource, ordering), select);
+            Assert.AreEqual(ScriptGenerator.GenerateSelectQuery("dbo", entityInfo, 1000, dataSource, ordering), top);
+            Assert.AreEqual(ScriptGenerator.GenerateInsertQuery("dbo", entityInfo, dataSource, ordering), insert);
+            Assert.AreEqual(ScriptGenerator.GenerateUpdateQuery("dbo", entityInfo, dataSource, ordering), update);
             Assert.AreEqual(ScriptGenerator.GenerateDeleteQuery("dbo", "account"), delete);
             Assert.AreEqual(ordering == ColumnOrdering.Alphabetical,
                 select.IndexOf("active", StringComparison.Ordinal) < select.IndexOf("number", StringComparison.Ordinal));
@@ -221,30 +221,34 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             }
         }
 
-        private sealed class MetadataCache : IAttributeMetadataCache
+        private sealed class MetadataCache : IAttributeMetadataCache, IRelationshipMetadataCache
         {
             private readonly EntityMetadata[] _entities;
             public int EntityLookups;
             public int ListLookups;
 
             public MetadataCache(params EntityMetadata[] entities) => _entities = entities;
-            public EntityMetadata this[string name]
+            public IRelationshipMetadataCache Relationships => this;
+            public EntityMetadataInfo this[string name]
             {
                 get
                 {
                     EntityLookups++;
-                    return _entities.Single(entity => entity.LogicalName == name);
+                    return EntityMetadataInfo.FromEntityMetadata(_entities.Single(entity => entity.LogicalName == name));
                 }
             }
-            public IEnumerable<EntityMetadata> GetAllEntities()
+            EntityRelationshipMetadataInfo IRelationshipMetadataCache.this[string logicalName] => EntityRelationshipMetadataInfo.FromEntityMetadata(_entities.Single(entity => entity.LogicalName == logicalName));
+            public IEnumerable<EntityMetadataInfo> GetAllEntities()
             {
                 ListLookups++;
-                return _entities;
+                return _entities.Select(e => EntityMetadataInfo.FromEntityMetadata(e));
             }
-            public EntityMetadata this[int otc] => throw new NotSupportedException();
+            public EntityTypeMetadataInfo this[int otc] => throw new NotSupportedException();
             public string[] RecycleBinEntities => throw new NotSupportedException();
-            public bool TryGetValue(string logicalName, out EntityMetadata metadata) => throw new NotSupportedException();
-            public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata) => throw new NotSupportedException();
+            public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata) => throw new NotSupportedException();
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName) => throw new NotSupportedException();
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata) => throw new NotSupportedException();
+            public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata) => throw new NotSupportedException();
             public string[] TryGetRecycleBinEntities() => throw new NotSupportedException();
         }
     }

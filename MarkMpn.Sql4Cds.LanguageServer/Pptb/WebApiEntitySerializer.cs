@@ -83,7 +83,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             throw new NotSupportedException($"No ID or alternate key specified for {entity.LogicalName} record");
         }
 
-        private string FormatKey(EntityMetadata info, KeyAttributeCollection keys)
+        private string FormatKey(EntityMetadataInfo info, KeyAttributeCollection keys)
         {
             return String.Join(",", keys.Select(kvp =>
             {
@@ -142,12 +142,14 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             return json;
         }
 
-        private void SerializeLookup(JObject json, EntityMetadata info, string attribute, EntityReference value)
+        private void SerializeLookup(JObject json, EntityMetadataInfo info, string attribute, EntityReference value)
         {
+            var relationships = _metadata.Relationships[info.LogicalName];
+
             if (value == null)
             {
                 // We don't know which type the lookup currently points at, so clear all of them
-                var navProps = info.GetNavigationProperties(attribute).ToList();
+                var navProps = info.GetNavigationProperties(relationships, attribute).ToList();
 
                 if (navProps.Count == 0)
                     throw new NotSupportedException($"Cannot find navigation property for {info.LogicalName}.{attribute}");
@@ -158,7 +160,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
                 return;
             }
 
-            var nav = info.GetNavigationProperty(attribute, value.LogicalName);
+            var nav = info.GetNavigationProperty(relationships, attribute, value.LogicalName);
 
             if (nav == null)
                 throw new NotSupportedException($"Cannot find navigation property for {info.LogicalName}.{attribute} targeting {value.LogicalName}");
@@ -166,7 +168,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
             json[nav + "@odata.bind"] = "/" + GetRecordUrl(value);
         }
 
-        private void SerializePartyList(JObject json, EntityMetadata info, string attribute, EntityCollection parties, bool isCreate)
+        private void SerializePartyList(JObject json, EntityMetadataInfo info, string attribute, EntityCollection parties, bool isCreate)
         {
             if (!PartyListParticipationTypes.TryGetValue(attribute, out var participationType))
                 throw new NotSupportedException($"Unknown party list attribute {attribute}");
@@ -183,6 +185,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
                 return;
 
             var activityParty = _metadata["activityparty"];
+            var activityPartyRelationships = _metadata.Relationships["activityparty"];
 
             foreach (var party in parties.Entities)
             {
@@ -206,7 +209,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
                         if (partyAttr.Key != "partyid")
                             continue;
 
-                        var nav = activityParty.GetNavigationProperty("partyid", partyRef.LogicalName) ?? ("partyid_" + partyRef.LogicalName);
+                        var nav = activityParty.GetNavigationProperty(activityPartyRelationships, "partyid", partyRef.LogicalName) ?? ("partyid_" + partyRef.LogicalName);
                         partyJson[nav + "@odata.bind"] = "/" + GetRecordUrl(partyRef);
                     }
                     else if (partyAttrInfo?.AttributeOf == null && partyAttr.Value != null)

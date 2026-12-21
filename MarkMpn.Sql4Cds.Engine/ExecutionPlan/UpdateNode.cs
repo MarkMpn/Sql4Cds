@@ -145,7 +145,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                 List<Entity> entities;
                 DataTable dataTable;
-                EntityMetadata meta;
+                EntityMetadataInfo meta;
                 Dictionary<string, AttributeMetadata> attributes;
                 Dictionary<string, Func<ExpressionExecutionContext, object>> newAttributeAccessors;
                 Dictionary<string, Func<ExpressionExecutionContext, object>> oldAttributeAccessors;
@@ -276,7 +276,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                                     }
                                     else
                                     {
-                                        relationship = meta.ManyToManyRelationships.Single();
+                                        var relationships = dataSource.Metadata.Relationships[meta.LogicalName];
+
+                                        relationship = relationships.ManyToManyRelationships.Single();
                                         entity1IntersectAttribute = relationship.Entity1IntersectAttribute;
                                         entity2IntersectAttribute = relationship.Entity2IntersectAttribute;
                                     }
@@ -653,7 +655,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return path;
         }
 
-        private OptionSetValue GetStateCode(EntityMetadata meta, int statuscode)
+        private OptionSetValue GetStateCode(EntityMetadataInfo meta, int statuscode)
         {
             var statusCode = meta
                 .Attributes
@@ -666,7 +668,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return new OptionSetValue((int)((StatusOptionMetadata)statusCode).State);
         }
 
-        private OptionSetValue GetDefaultStatusCode(EntityMetadata meta, int statecode)
+        private OptionSetValue GetDefaultStatusCode(EntityMetadataInfo meta, int statecode)
         {
             var stateCode = meta
                 .Attributes
@@ -679,7 +681,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return new OptionSetValue((int)((StateOptionMetadata)stateCode).DefaultStatus);
         }
 
-        private Entity ExtractEntity(ExpressionExecutionContext context, EntityMetadata meta, Dictionary<string, AttributeMetadata> attributes, Dictionary<string, Func<ExpressionExecutionContext, object>> attributeAccessors, Dictionary<string, Func<ExpressionExecutionContext, object>> primaryIdAccessors)
+        private Entity ExtractEntity(ExpressionExecutionContext context, EntityMetadataInfo meta, Dictionary<string, AttributeMetadata> attributes, Dictionary<string, Func<ExpressionExecutionContext, object>> attributeAccessors, Dictionary<string, Func<ExpressionExecutionContext, object>> primaryIdAccessors)
         {
             var update = new Entity(LogicalName);
 
@@ -723,7 +725,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 fault.ErrorCode != 404; // Elastic tables
         }
 
-        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadata meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
+        protected override ExecuteMultipleResponse ExecuteMultiple(DataSource dataSource, IOrganizationService org, EntityMetadataInfo meta, ExecuteMultipleRequest req, IQueryExecutionOptions options)
         {
             if (!req.Requests.All(r => r is UpdateRequest || r is UpdateMultipleRequest))
                 return base.ExecuteMultiple(dataSource, org, meta, req, options);

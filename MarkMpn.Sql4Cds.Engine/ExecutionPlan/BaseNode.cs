@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using Microsoft.SqlServer.TransactSql.ScriptDom;
-using Microsoft.Xrm.Sdk.Metadata;
 using Newtonsoft.Json;
 
 namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
@@ -55,7 +53,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         /// <param name="count">The number of records to indicate if the singular or plural name should be returned</param>
         /// <param name="meta">The metadata for the entity</param>
         /// <returns>The name to show for the entity</returns>
-        protected string GetDisplayName(int count, EntityMetadata meta)
+        protected string GetDisplayName(int count, EntityMetadataInfo meta)
         {
             if (count == 1)
                 return meta.DisplayName?.UserLocalizedLabel?.Label ?? meta.LogicalName;

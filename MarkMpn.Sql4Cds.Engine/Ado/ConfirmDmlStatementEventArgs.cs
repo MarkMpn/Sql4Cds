@@ -20,7 +20,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <param name="bypassBusinessLogic">Indicates if some business logic will be bypassed by the operation</param>
         /// <param name="bypassBusinessLogicDescription">A description of the business logic that will be bypassed, if <paramref name="bypassBusinessLogic"/> is true</param>
         /// <param name="targetDataSource">The data source in which the operation will take place</param>
-        internal ConfirmDmlStatementEventArgs(int count, EntityMetadata metadata, bool bypassBusinessLogic, string bypassBusinessLogicDescription, DataSource targetDataSource)
+        internal ConfirmDmlStatementEventArgs(int count, EntityMetadataInfo metadata, bool bypassBusinessLogic, string bypassBusinessLogicDescription, DataSource targetDataSource)
         {
             Count = count;
             Metadata = metadata;
@@ -52,7 +52,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// Returns the metadata of the entity that will be affected
         /// </summary>
-        public EntityMetadata Metadata { get; }
+        public EntityMetadataInfo Metadata { get; }
 
         /// <summary>
         /// Returns the details of the temporary table that will be affected

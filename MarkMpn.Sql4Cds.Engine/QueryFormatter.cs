@@ -96,11 +96,11 @@ namespace MarkMpn.Sql4Cds.Engine
                 if (!string.IsNullOrEmpty(server) && !string.IsNullOrEmpty(table) && !string.IsNullOrEmpty(column) &&
                     options.DataSources != null &&
                     options.DataSources.TryGetValue(server, out var dataSource) &&
-                    dataSource.Metadata.TryGetValue(table, out var metadata))
+                    dataSource.Metadata.TryGetEntity(table, out var metadata))
                 {
-                    var attribute = metadata.Attributes.SingleOrDefault(a => a.LogicalName.Equals(column, StringComparison.OrdinalIgnoreCase));
+                    var attributeText = dataSource.Metadata.GetAttributeTextMetadata(table);
 
-                    if (attribute?.DisplayName?.UserLocalizedLabel?.Label != null)
+                    if (attributeText.TryGetValue(column, out var attribute) && attribute?.DisplayName?.UserLocalizedLabel?.Label != null)
                     {
                         var alias = attribute.DisplayName.UserLocalizedLabel.Label;
 

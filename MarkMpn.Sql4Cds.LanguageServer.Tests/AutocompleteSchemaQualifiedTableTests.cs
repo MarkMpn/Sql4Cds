@@ -32,38 +32,114 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             CollectionAssert.Contains(cache.Lookups, "account");
         }
 
-        private sealed class RecordingMetadataCache : IAttributeMetadataCache
+        private sealed class RecordingMetadataCache : IAttributeMetadataCache, IRelationshipMetadataCache
         {
             private readonly EntityMetadata[] _entities;
 
             public RecordingMetadataCache(params EntityMetadata[] entities) => _entities = entities;
 
             public List<string> Lookups { get; } = new List<string>();
+            public IRelationshipMetadataCache Relationships => this;
 
-            public EntityMetadata this[string name]
+            public EntityMetadataInfo this[string name]
             {
                 get
                 {
-                    if (TryGetValue(name, out var metadata))
-                        return metadata;
+                    var metadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    if (metadata != null)
+                        return EntityMetadataInfo.FromEntityMetadata(metadata);
 
                     throw new KeyNotFoundException(name);
                 }
             }
 
-            public EntityMetadata this[int otc] => throw new NotSupportedException();
+            public EntityTypeMetadataInfo this[int otc] => throw new NotSupportedException();
+            EntityRelationshipMetadataInfo IRelationshipMetadataCache.this[string logicalName]
+            {
+                get
+                {
+                    var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                    if (entityMetadata != null)
+                        return EntityRelationshipMetadataInfo.FromEntityMetadata(entityMetadata);
+
+                    throw new KeyNotFoundException(logicalName);
+                }
+            }
             public string[] RecycleBinEntities => Array.Empty<string>();
-            public IEnumerable<EntityMetadata> GetAllEntities() => _entities;
+            public IEnumerable<EntityMetadataInfo> GetAllEntities() => _entities.Select(e => EntityMetadataInfo.FromEntityMetadata(e));
             public string[] TryGetRecycleBinEntities() => Array.Empty<string>();
 
-            public bool TryGetValue(string logicalName, out EntityMetadata metadata)
+            public bool TryGetEntity(string logicalName, out EntityMetadataInfo metadata)
             {
                 Lookups.Add(logicalName);
-                metadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
-                return metadata != null;
+                var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                if (entityMetadata != null)
+                {
+                    metadata = EntityMetadataInfo.FromEntityMetadata(entityMetadata);
+                    return true;
+                }
+
+                metadata = null;
+                return false;
             }
 
-            public bool TryGetMinimalData(string logicalName, out EntityMetadata metadata) => TryGetValue(logicalName, out metadata);
+            public IReadOnlyDictionary<string, AttributeTextMetadataInfo> GetAttributeTextMetadata(string logicalName)
+            {
+                var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                if (entityMetadata == null)
+                    throw new KeyNotFoundException(logicalName);
+
+                return (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+            }
+
+            public bool TryGetAttributeTextMetadata(string logicalName, out IReadOnlyDictionary<string, AttributeTextMetadataInfo> metadata)
+            {
+                var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                if (entityMetadata == null)
+                {
+                    metadata = null;
+                    return false;
+                }
+
+                metadata = (entityMetadata.Attributes ?? Array.Empty<AttributeMetadata>())
+                    .Where(a => a.LogicalName != null)
+                    .ToDictionary(
+                        a => a.LogicalName,
+                        a => new AttributeTextMetadataInfo
+                        {
+                            DisplayName = a.DisplayName,
+                            Description = a.Description
+                        },
+                        StringComparer.OrdinalIgnoreCase);
+                return true;
+            }
+
+            public bool TryGetRelationships(string logicalName, out EntityRelationshipMetadataInfo metadata)
+            {
+                var entityMetadata = _entities.SingleOrDefault(entity => entity.LogicalName.Equals(logicalName, StringComparison.OrdinalIgnoreCase));
+
+                if (entityMetadata != null)
+                {
+                    metadata = EntityRelationshipMetadataInfo.FromEntityMetadata(entityMetadata);
+                    return true;
+                }
+
+                metadata = null;
+                return false;
+            }
         }
     }
 }

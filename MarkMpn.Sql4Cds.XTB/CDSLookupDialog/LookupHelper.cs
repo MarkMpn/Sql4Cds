@@ -36,7 +36,7 @@ namespace xrmtb.XrmToolBox.Controls.Helper
             var fetchDoc = new XmlDocument();
             fetchDoc.LoadXml(view.GetAttributeValue<string>(Savedquery.Fetchxml));
             var filterNodes = fetchDoc.SelectNodes("fetch/entity/filter");
-            metadata.TryGetValue(logicalName, out var entityMetadata);
+            metadata.TryGetEntity(logicalName, out var entityMetadata);
             foreach (XmlNode filterNode in filterNodes)
             {
                 ProcessFilter(entityMetadata, filterNode, search);
@@ -93,7 +93,7 @@ namespace xrmtb.XrmToolBox.Controls.Helper
 
         #region Private Methods
 
-        private static void ProcessFilter(EntityMetadata metadata, XmlNode node, string searchTerm)
+        private static void ProcessFilter(EntityMetadataInfo metadata, XmlNode node, string searchTerm)
         {
             foreach (XmlNode condition in node.SelectNodes("condition"))
             {

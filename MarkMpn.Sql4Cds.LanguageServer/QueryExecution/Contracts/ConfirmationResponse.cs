@@ -1,10 +1,10 @@
-﻿using Microsoft.VisualStudio.LanguageServer.Protocol;
+﻿using System;
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
     public class ConfirmationResponseParams
     {
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
 
         public ConfirmationResult Result { get; set; }
     }
@@ -14,11 +14,5 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
         No,
         Yes,
         All
-    }
-
-    public class ConfirmationResponse
-    {
-        public const string MessageName = "sql4cds/confirm";
-        public static readonly LspNotification<ConfirmationResponseParams> Type = new LspNotification<ConfirmationResponseParams>(MessageName);
     }
 }

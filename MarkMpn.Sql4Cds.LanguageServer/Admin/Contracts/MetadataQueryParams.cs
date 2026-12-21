@@ -1,7 +1,9 @@
-﻿namespace MarkMpn.Sql4Cds.LanguageServer.Admin.Contracts
+﻿using System;
+
+namespace MarkMpn.Sql4Cds.LanguageServer.Admin.Contracts
 {
     public class MetadataQueryParams
     {
-        public string OwnerUri { get; set; }
+        public Uri OwnerUri { get; set; }
     }
 }

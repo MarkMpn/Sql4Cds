@@ -17,7 +17,8 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var a = metadata["account"];
             var c = metadata["contact"];
 
-            // AttributeMetadataCache.GetAllEntities only returns entities that have already been loaded
+            // Autocomplete uses delay loading from the metadata cache, so make sure the attributes are loaded
+            // for all the entities we care about in the tests first.
             _ = metadata["new_customentity"];
 
             typeof(AttributeMetadata).GetProperty(nameof(AttributeMetadata.IsValidForUpdate)).SetValue(a.Attributes.Single(attr => attr.LogicalName == "primarycontactidname"), false);
@@ -25,6 +26,9 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             typeof(AttributeMetadata).GetProperty(nameof(AttributeMetadata.IsValidForUpdate)).SetValue(c.Attributes.Single(attr => attr.LogicalName == "fullname"), false);
 
             _autocomplete = new Autocomplete(_localDataSources, "local", ColumnOrdering.Strict);
+
+            // Make sure the entity list is loaded before we start running tests
+            ((AttributeMetadataCache)metadata).EnsureAllEntitiesLoadedAsync().ConfigureAwait(false).GetAwaiter().GetResult();
         }
 
         [TestMethod]
@@ -33,7 +37,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "SELECT * FROM a";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Where(s => s.Kind == AutocompleteItemKind.Table).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit" }, suggestions);
         }
 
         [TestMethod]
@@ -42,7 +46,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "INSERT ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account", "contact", "new_customentity" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit", "contact", "new_customentity", "organization", "systemuser", "team" }, suggestions);
         }
 
         [TestMethod]
@@ -51,7 +55,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "INSERT INTO ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account", "contact", "new_customentity" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit", "contact", "new_customentity", "organization", "systemuser", "team" }, suggestions);
         }
 
         [TestMethod]
@@ -101,7 +105,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "SELECT * FROM account a left outer join contact c on a.accountid = c.parentcustomerid where ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Where(s => s.GetType().Name != "FunctionAutocompleteItem").Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "@@ERROR", "@@FETCH_STATUS", "@@IDENTITY", "@@ROWCOUNT", "@@SERVERNAME", "@@VERSION", "a", "accountid", "c", "contactid", "employees", "firstname", "fullname", "lastname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "parentcustomerid", "parentcustomeridname", "parentcustomeridtype", "primarycontactid", "primarycontactidname", "statecode", "statecodename", "statuscode", "statuscodename", "turnover" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "@@ERROR", "@@FETCH_STATUS", "@@IDENTITY", "@@ROWCOUNT", "@@SERVERNAME", "@@VERSION", "a", "accountid", "c", "cc", "ccname", "contactid", "employees", "firstname", "from", "fromname", "fullname", "lastname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "parentcustomerid", "parentcustomeridname", "parentcustomeridtype", "primarycontactid", "primarycontactidname", "statecode", "statecodename", "statuscode", "statuscodename", "to", "toname", "turnover" }, suggestions);
         }
 
         [TestMethod]
@@ -110,7 +114,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "SELECT * FROM account a left outer join contact c on a.accountid = c.parentcustomerid where a.";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "accountid", "createdon", "employees", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "primarycontactid", "primarycontactidname", "turnover", "versionnumber" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "accountid", "cc", "ccname", "createdon", "employees", "from", "fromname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "primarycontactid", "primarycontactidname", "to", "toname", "turnover", "versionnumber" }, suggestions);
         }
 
         [TestMethod]
@@ -119,7 +123,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "SELECT a. FROM account a left outer join contact c on a.accountid = c.parentcustomerid";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.IndexOf(".")).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "accountid", "createdon", "employees", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "primarycontactid", "primarycontactidname", "turnover", "versionnumber" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "accountid", "cc", "ccname", "createdon", "employees", "from", "fromname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "primarycontactid", "primarycontactidname", "to", "toname", "turnover", "versionnumber" }, suggestions);
         }
 
         [TestMethod]
@@ -130,7 +134,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = sql1 + "\r\n" + sql2;
             var suggestions = _autocomplete.GetSuggestions(sql, sql1.Length + 2 + sql2.IndexOf(" ") + 1).Where(s => s.GetType().Name != "FunctionAutocompleteItem").Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "@@ERROR", "@@FETCH_STATUS", "@@IDENTITY", "@@ROWCOUNT", "@@SERVERNAME", "@@VERSION", "account", "accountid", "contact", "contactid", "employees", "firstname", "fullname", "lastname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "parentcustomerid", "parentcustomeridname", "parentcustomeridtype", "primarycontactid", "primarycontactidname", "statecode", "statecodename", "statuscode", "statuscodename", "turnover" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "@@ERROR", "@@FETCH_STATUS", "@@IDENTITY", "@@ROWCOUNT", "@@SERVERNAME", "@@VERSION", "account", "accountid", "cc", "ccname", "contact", "contactid", "employees", "firstname", "from", "fromname", "fullname", "lastname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "parentcustomerid", "parentcustomeridname", "parentcustomeridtype", "primarycontactid", "primarycontactidname", "statecode", "statecodename", "statuscode", "statuscodename", "to", "toname", "turnover" }, suggestions);
         }
 
         [TestMethod]
@@ -139,7 +143,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "SELECT count( FROM account";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.IndexOf("(")).Where(s => s.GetType().Name != "FunctionAutocompleteItem").Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "@@ERROR", "@@FETCH_STATUS", "@@IDENTITY", "@@ROWCOUNT", "@@SERVERNAME", "@@VERSION", "account", "accountid", "createdon", "employees", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "primarycontactid", "primarycontactidname", "turnover", "versionnumber" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "@@ERROR", "@@FETCH_STATUS", "@@IDENTITY", "@@ROWCOUNT", "@@SERVERNAME", "@@VERSION", "account", "accountid", "cc", "ccname", "createdon", "employees", "from", "fromname", "name", "ownerid", "owneridname", "owneridtype", "parentaccountid", "parentaccountidname", "primarycontactid", "primarycontactidname", "to", "toname", "turnover", "versionnumber" }, suggestions);
         }
 
         [TestMethod]
@@ -148,7 +152,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "UPDATE ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account", "contact", "new_customentity" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit", "contact", "new_customentity", "organization", "systemuser", "team" }, suggestions);
         }
 
         [TestMethod]
@@ -166,7 +170,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "UPDATE account SET ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "accountid", "createdon", "employees", "name", "ownerid", "owneridtype", "parentaccountid", "primarycontactid", "turnover", "versionnumber" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "accountid", "cc", "createdon", "employees", "from", "name", "ownerid", "owneridtype", "parentaccountid", "primarycontactid", "to", "turnover", "versionnumber" }, suggestions);
         }
 
         [TestMethod]
@@ -175,7 +179,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "UPDATE account SET name = 'test', ";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "accountid", "createdon", "employees", "name", "ownerid", "owneridtype", "parentaccountid", "primarycontactid", "turnover", "versionnumber" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "accountid", "cc", "createdon", "employees", "from", "name", "ownerid", "owneridtype", "parentaccountid", "primarycontactid", "to", "turnover", "versionnumber" }, suggestions);
         }
 
         [TestMethod]
@@ -193,7 +197,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = "INSERT INTO account (";
             var suggestions = _autocomplete.GetSuggestions(sql, sql.Length - 1).Select(s => s.Text).Where(s => !s.Contains("(")).ToList();
 
-            CollectionAssert.AreEqual(new[] { "accountid", "createdon", "employees", "name", "ownerid", "owneridtype", "parentaccountid", "primarycontactid", "turnover", "versionnumber" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "accountid", "cc", "createdon", "employees", "from", "name", "ownerid", "owneridtype", "parentaccountid", "primarycontactid", "to", "turnover", "versionnumber" }, suggestions);
         }
 
         //[TestMethod]
@@ -400,7 +404,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var sql = prefix + suffix;
             var suggestions = _autocomplete.GetSuggestions(sql, prefix.Length - 1).Where(s => s.Kind == AutocompleteItemKind.Table).Select(s => s.Text).ToList();
 
-            CollectionAssert.AreEqual(new[] { "account" }, suggestions);
+            CollectionAssert.AreEqual(new[] { "account", "audit" }, suggestions);
         }
     }
 }

@@ -56,13 +56,32 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             public bool IsReadOnly;
             public OrganizationResponse Execute(OrganizationRequest request)
             {
-                var entity = new EntityMetadata { LogicalName = ((RetrieveEntityRequest)request).LogicalName };
+                string logicalName;
+
+                if (request is RetrieveEntityRequest rer)
+                    logicalName = rer.LogicalName;
+                else if (request is RetrieveMetadataChangesRequest rmcr)
+                    logicalName = (string)rmcr.Query.Criteria.Conditions.Single().Value;
+                else
+                    throw new NotSupportedException();
+
+                var entity = new EntityMetadata { LogicalName = logicalName };
                 typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes)).SetValue(entity,
                     new[] { "name", "primaryobjecttypecode", "clrparser", "clrformatter", "position", "optional", "parameterbindinginformation", "isreadonly" }
                         .Select(n => (AttributeMetadata)new StringAttributeMetadata { LogicalName = n }).ToArray());
-                var response = new RetrieveEntityResponse();
-                response.Results["EntityMetadata"] = entity;
-                return response;
+
+                if (request is RetrieveEntityRequest)
+                {
+                    var response = new RetrieveEntityResponse();
+                    response.Results["EntityMetadata"] = entity;
+                    return response;
+                }
+                else
+                {
+                    var response = new RetrieveMetadataChangesResponse();
+                    response.Results["EntityMetadata"] = new EntityMetadataCollection { entity };
+                    return response;
+                }
             }
 
             public EntityCollection RetrieveMultiple(QueryBase queryBase)

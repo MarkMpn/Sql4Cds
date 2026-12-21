@@ -19,6 +19,5 @@
         /// Index of the result set to get the results from
         /// </summary>
         public int ResultSetIndex { get; set; }
-
     }
 }

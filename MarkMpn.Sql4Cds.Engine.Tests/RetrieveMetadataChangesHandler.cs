@@ -31,12 +31,10 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
 
         public OrganizationResponse Execute(OrganizationRequest request, XrmFakedContext ctx)
         {
-            var metadata = new EntityMetadataCollection
-                {
-                    _metadata["account"],
-                    _metadata["contact"],
-                    _metadata["new_customentity"]
-                };
+            var metadata = new EntityMetadataCollection();
+
+            foreach (var entity in ctx.CreateMetadataQuery())
+                metadata.Add(entity);
 
             foreach (var entity in metadata)
             {

@@ -8,7 +8,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.ObjectExplorer.Contracts
     /// This will create a connection to a specific server or database, register
     /// it for use in the 
     /// </summary>
-    public class CreateSessionRequest
+    static class CreateSessionRequest
     {
         public const string MessageName = "objectexplorer/createsession";
 

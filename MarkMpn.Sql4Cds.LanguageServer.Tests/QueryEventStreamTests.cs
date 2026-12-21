@@ -23,6 +23,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
     [TestClass]
     public class QueryEventStreamTests
     {
+        private const string _ownerUriString = "sql4cds://queryeventstream";
+        private static readonly Uri _ownerUri = new Uri(_ownerUriString);
+
         private Sql4CdsSettings _previousSettings;
 
         [TestInitialize]
@@ -401,11 +404,11 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             var messages = await Exchange(async sender =>
             {
                 await Send(sender, "sql4cds/progress", "legacy progress");
-                await Send(sender, "query/complete", new QueryCompleteParams { OwnerUri = "owner", BatchSummaries = new[] { new BatchSummary { Id = 0 } } });
+                await Send(sender, "query/complete", new QueryCompleteParams { OwnerUri = _ownerUri, BatchSummaries = new[] { new BatchSummary { Id = 0 } } });
             }, enabled: false);
             Assert.AreEqual(2, messages.Count);
             Assert.AreEqual("legacy progress", messages[0].Value<string>("progress"));
-            Assert.AreEqual("owner", messages[1].Value<string>("ownerUri"));
+            Assert.AreEqual(_ownerUriString, messages[1].Value<string>("ownerUri"));
             Assert.IsNotNull(messages[1]["batchSummaries"]);
         }
 
@@ -472,7 +475,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
                     var message = (JObject)token;
                     if (enabled)
                     {
-                        Assert.AreEqual("owner", message.Value<string>("ownerUri"));
+                        Assert.AreEqual(_ownerUriString, message.Value<string>("ownerUri"));
                         Assert.AreEqual("execution", message.Value<string>("executionId"));
                         var bytes = System.Text.Encoding.UTF8.GetByteCount(new JObject { ["jsonrpc"] = "2.0", ["method"] = "sql4cds/queryEvents", ["params"] = message }.ToString(Formatting.None));
                         Assert.IsTrue(bytes <= limit);
@@ -485,7 +488,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             });
             tool.StartListening();
             worker.StartListening();
-            using var batch = new QueryEventBatch(worker, "owner", "execution", enabled, limit, initialRowCount);
+            using var batch = new QueryEventBatch(worker, _ownerUri, "execution", enabled, limit, initialRowCount);
             await send(batch);
             await completed.Task.WaitAsync(timeout.Token);
             return messages;

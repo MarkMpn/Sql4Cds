@@ -31,7 +31,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
             InitialRowCount = Enabled ? initialRowCount.GetValueOrDefault() : 0;
         }
 
-        public QueryEventBatch Create(JsonRpc rpc, string ownerUri, string executionId)
+        public QueryEventBatch Create(JsonRpc rpc, Uri ownerUri, string executionId)
         {
             return new QueryEventBatch(rpc, ownerUri, executionId ?? Guid.NewGuid().ToString("N"), Enabled, MaxMessageSize, InitialRowCount);
         }
@@ -41,7 +41,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
     {
         public const string Method = "sql4cds/queryEvents";
         private readonly JsonRpc _rpc;
-        private readonly string _ownerUri;
+        private readonly Uri _ownerUri;
         private readonly string _executionId;
         private readonly bool _enabled;
         private readonly int _limit;
@@ -61,7 +61,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
 
         public int InitialRowCount { get; }
 
-        public QueryEventBatch(JsonRpc rpc, string ownerUri, string executionId, bool enabled, int limit, int initialRowCount = 0)
+        public QueryEventBatch(JsonRpc rpc, Uri ownerUri, string executionId, bool enabled, int limit, int initialRowCount = 0)
         {
             _rpc = rpc;
             _ownerUri = ownerUri;
@@ -161,7 +161,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution
                         {
                             if (!_resultStates.TryGetValue((finalResult.BatchId, finalResult.Id), out var state) ||
                                 state.RowCount != finalResult.RowCount || state.Complete != finalResult.Complete)
-                                NotifyAsync(ResultSetUpdatedEvent.Type, new ResultSetUpdatedEventParams { OwnerUri = _ownerUri, ResultSetSummary = finalResult }).GetAwaiter().GetResult();
+                                NotifyAsync(ResultSetUpdatedNotification.Type, new ResultSetUpdatedEventParams { OwnerUri = _ownerUri, ResultSetSummary = finalResult }).GetAwaiter().GetResult();
                         }
                     }
                     entry = new JObject

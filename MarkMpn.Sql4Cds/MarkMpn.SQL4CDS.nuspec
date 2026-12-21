@@ -26,7 +26,7 @@ in to allow running queries that aren't directly supported by either FetchXML or
     <releaseNotes>Improvements:
 * Apply command timeouts to API calls to Dataverse / D365 to avoid unexpected timeout exceptions
     </releaseNotes>
-    <copyright>Copyright © 2019 Mark Carrington</copyright>
+    <copyright>Copyright © 2019 - 2026 Mark Carrington</copyright>
     <language>en-GB</language>
     <tags>XrmToolBox SQL CDS</tags>
     <dependencies>

@@ -57,7 +57,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     throw new QueryExecutionException("Missing datasource " + DataSource);
 
                 Microsoft.Xrm.Sdk.Query.QueryExpression query;
-                EntityMetadata meta;
+                EntityMetadataInfo meta;
 
                 using (_timer.Run())
                 {

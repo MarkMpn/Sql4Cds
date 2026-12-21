@@ -120,8 +120,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "accountid",
+                "cc",
+                "ccname",
                 "createdon",
                 "employees",
+                "from",
+                "fromname",
                 "name",
                 "ownerid",
                 "owneridname",
@@ -130,6 +134,8 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
                 "parentaccountidname",
                 "primarycontactid",
                 "primarycontactidname",
+                "to",
+                "toname",
                 "turnover",
                 "versionnumber",
             }, ((SelectNode)queries[0]).ColumnSet.Select(c => c.OutputColumn).ToList());
@@ -154,8 +160,12 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "accountid",
+                "cc",
+                "ccname",
                 "createdon",
                 "employees",
+                "from",
+                "fromname",
                 "name",
                 "ownerid",
                 "owneridname",
@@ -164,6 +174,8 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
                 "parentaccountidname",
                 "primarycontactid",
                 "primarycontactidname",
+                "to",
+                "toname",
                 "turnover",
                 "versionnumber",
                 "name",
@@ -2070,10 +2082,14 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             var dataTable = new DataTable();
             dataTable.Load(dataReader);
 
-            Assert.AreEqual(3, dataTable.Rows.Count);
+            Assert.AreEqual(7, dataTable.Rows.Count);
             Assert.AreEqual("account", dataTable.Rows[0]["logicalname"]);
-            Assert.AreEqual("contact", dataTable.Rows[1]["logicalname"]);
-            Assert.AreEqual("new_customentity", dataTable.Rows[2]["logicalname"]);
+            Assert.AreEqual("audit", dataTable.Rows[1]["logicalname"]);
+            Assert.AreEqual("contact", dataTable.Rows[2]["logicalname"]);
+            Assert.AreEqual("new_customentity", dataTable.Rows[3]["logicalname"]);
+            Assert.AreEqual("organization", dataTable.Rows[4]["logicalname"]);
+            Assert.AreEqual("systemuser", dataTable.Rows[5]["logicalname"]);
+            Assert.AreEqual("team", dataTable.Rows[6]["logicalname"]);
         }
 
         [TestMethod]

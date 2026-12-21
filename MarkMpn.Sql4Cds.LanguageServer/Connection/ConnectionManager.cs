@@ -29,8 +29,8 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
         private readonly PptbRpcChunking _pptbRpcChunking;
         private readonly JsonRpc _rpc;
         internal readonly ConcurrentDictionary<string, DataSource> _dataSources;
-        internal readonly ConcurrentDictionary<string, string> _connectedDataSource;
-        private readonly ConcurrentDictionary<string, Sql4CdsConnection> _connections;
+        internal readonly ConcurrentDictionary<Uri, string> _connectedDataSource;
+        private readonly ConcurrentDictionary<Uri, Sql4CdsConnection> _connections;
         private readonly object _settingsLock = new object();
         private bool _includeDetailedErrorTelemetry;
 
@@ -47,16 +47,16 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             _pptbRpcChunking = pptbRpcChunking;
             _rpc = rpc;
             _dataSources = new ConcurrentDictionary<string, DataSource>();
-            _connectedDataSource = new ConcurrentDictionary<string, string>();
-            _connections = new ConcurrentDictionary<string, Sql4CdsConnection>();
+            _connectedDataSource = new ConcurrentDictionary<Uri, string>();
+            _connections = new ConcurrentDictionary<Uri, Sql4CdsConnection>();
         }
 
-        public virtual Session Connect(ConnectionDetails connection, string ownerUri)
+        public virtual Session Connect(ConnectionDetails connection, Uri ownerUri)
         {
             var dataSourceName = GetDataSourceName(connection);
 
             if (ownerUri == null)
-                ownerUri = Guid.NewGuid().ToString("N");
+                ownerUri = new Uri("sql4cds://" + Guid.NewGuid().ToString("N"));
 
             var ds = _dataSources.GetOrAdd(dataSourceName, (_) => CreateDataSource(connection));
             // Names are SQL database aliases, not credential identities. Never silently
@@ -68,7 +68,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             return GetConnection(ownerUri);
         }
 
-        public virtual void Disconnect(string ownerUri)
+        public virtual void Disconnect(Uri ownerUri)
         {
             if (_connectedDataSource.TryRemove(ownerUri, out var dataSourceName) &&
                 !_connectedDataSource.Any(kvp => kvp.Value == dataSourceName))
@@ -77,7 +77,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             _connections.TryRemove(ownerUri, out _);
         }
 
-        public virtual Session AssociateConnection(string pendingOwnerUri, string ownerUri)
+        public virtual Session AssociateConnection(Uri pendingOwnerUri, Uri ownerUri)
         {
             var dataSourceName = _connectedDataSource[pendingOwnerUri];
             Disconnect(ownerUri);
@@ -88,9 +88,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             return GetConnection(ownerUri);
         }
 
-        public Session AttachConnection(string sourceOwnerUri, string ownerUri)
+        public Session AttachConnection(Uri sourceOwnerUri, Uri ownerUri)
         {
-            if (String.IsNullOrEmpty(sourceOwnerUri) ||
+            if (sourceOwnerUri == null ||
                 !_connectedDataSource.TryGetValue(sourceOwnerUri, out var dataSourceName) ||
                 !_dataSources.ContainsKey(dataSourceName))
                 throw new InvalidOperationException("The selected connection has not been registered");
@@ -103,7 +103,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
             return GetConnection(ownerUri);
         }
 
-        public Session GetConnection(string ownerUri)
+        public Session GetConnection(Uri ownerUri)
         {
             if (!_connectedDataSource.TryGetValue(ownerUri, out var dsName))
                 return null;
@@ -344,7 +344,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
                 throw new InvalidOperationException(svc.LastError);
         }
 
-        public bool ChangeConnection(string ownerUri, string newDatabase)
+        public bool ChangeConnection(Uri ownerUri, string newDatabase)
         {
             if (!_dataSources.ContainsKey(newDatabase))
                 return false;
@@ -472,7 +472,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Connection
 
     class Session
     {
-        public string SessionId { get; set; }
+        public Uri SessionId { get; set; }
 
         public DataSourceWithInfo DataSource { get; set; }
 

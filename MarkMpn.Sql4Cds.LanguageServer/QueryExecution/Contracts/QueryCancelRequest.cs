@@ -2,7 +2,7 @@
 
 namespace MarkMpn.Sql4Cds.LanguageServer.QueryExecution.Contracts
 {
-    public class QueryCancelRequest
+    static class QueryCancelRequest
     {
         public const string MessageName = "query/cancel";
 
