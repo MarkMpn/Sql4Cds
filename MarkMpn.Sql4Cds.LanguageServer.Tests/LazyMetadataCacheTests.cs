@@ -370,6 +370,9 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Tests
             public Entity Retrieve(string entityName, Guid id, ColumnSet columnSet) => throw new NotSupportedException();
             public EntityCollection RetrieveMultiple(QueryBase query)
             {
+                if (query is FetchExpression fetch && fetch.Query.Contains("<entity name='recordcountsnapshot' top='1'>"))
+                    return new EntityCollection(new[] { new Entity("recordcountsnapshot") { ["lastupdated"] = DateTime.UtcNow } });
+
                 Assert.IsInstanceOfType<QueryExpression>(query);
                 Assert.AreEqual("organization", ((QueryExpression)query).EntityName);
                 return new EntityCollection(new[] { new Entity("organization") { ["name"] = "test" } });

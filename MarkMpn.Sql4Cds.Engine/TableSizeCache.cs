@@ -22,6 +22,7 @@ namespace MarkMpn.Sql4Cds.Engine
         private readonly IOrganizationService _org;
         private readonly Version _version;
         private readonly IAttributeMetadataCache _metadata;
+        private readonly bool _snapshotsOutOfDate;
 
         // Entites that return 0 for RetrieveTotalRecordCountRequest but actually have values, found through trial and error
         // Some of these can have large numbers of records, so returning an estimated count of 0 can lead to some very slow
@@ -47,9 +48,26 @@ namespace MarkMpn.Sql4Cds.Engine
             _org = org;
             _metadata = metadata;
             _version = version ?? org.GetConnectedOrgVersion();
+
+            if (UseRetrieveTotalRecordCountRequest)
+            {
+                // Check that the snapshot values used by RetrieveTotalRecordCount actually exist and are reasonably up to date.
+                var fetch = @"
+                    <fetch>
+                        <entity name='recordcountsnapshot' top='1'>
+                            <attribute name='lastupdated' />
+                            <order attribute='lastupdated' descending='true' />
+                        </entity>
+                    </fetch>";
+
+                var latestSnapshot = _org.RetrieveMultiple(new FetchExpression(fetch)).Entities.FirstOrDefault();
+
+                if (latestSnapshot == null || latestSnapshot.GetAttributeValue<DateTime>("lastupdated") < DateTime.UtcNow.AddDays(-30))
+                    _snapshotsOutOfDate = true;
+            }
         }
 
-        private bool UseRetrieveTotalRecordCountRequest => _version.Major >= 9;
+        private bool UseRetrieveTotalRecordCountRequest => _version.Major >= 9 && !_snapshotsOutOfDate;
 
         public int this[string logicalName]
         {
