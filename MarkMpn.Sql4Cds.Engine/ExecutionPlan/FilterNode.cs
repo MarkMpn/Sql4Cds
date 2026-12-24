@@ -896,7 +896,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         private bool ExtractJoinCondition(BooleanExpression filter, NestedLoopNode join, NodeCompilationContext context, INodeSchema leftSchema, INodeSchema rightSchema, out FoldableJoinNode foldedJoin, out BooleanExpression removedCondition)
         {
             if (filter is BooleanComparisonExpression cmp &&
-                cmp.ComparisonType == BooleanComparisonType.Equals)
+                cmp.ComparisonType == BooleanComparisonType.Equals &&
+                join.JoinHint == JoinHint.None)
             {
                 var leftSource = join.LeftSource;
                 var rightSource = join.RightSource;

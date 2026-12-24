@@ -76,6 +76,11 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         public bool OutputRightSchema { get; set; } = true;
 
         /// <summary>
+        /// The hint from the original join which may restrict query folding.
+        /// </summary>
+        internal JoinHint JoinHint { get; set; }
+
+        /// <summary>
         /// Creates the output record by merging the records that have been matched from the left and right sources
         /// </summary>
         /// <param name="leftEntity">The data from the left source</param>

@@ -146,6 +146,12 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (folded != this)
                 return folded;
 
+            if (JoinHint == JoinHint.Remote)
+            {
+                // If we couldn't fold the join into the FetchXML, we can't satisfy the REMOTE join hint.
+                throw new NotSupportedQueryFragmentException(Sql4CdsError.HintsPreventQueryPlan(null));
+            }
+
             var leftSchema = LeftSource.GetSchema(context);
             var leftCompilationContext = new ExpressionCompilationContext(context, leftSchema, null);
             var rightSchema = RightSource.GetSchema(context);
@@ -230,6 +236,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 OutputRightSchema = OutputRightSchema,
                 ComparisonType = ComparisonType,
                 AntiJoin = AntiJoin,
+                JoinHint = JoinHint,
                 _leftKeyAccessors = _leftKeyAccessors,
                 _rightKeyAccessors = _rightKeyAccessors
             };

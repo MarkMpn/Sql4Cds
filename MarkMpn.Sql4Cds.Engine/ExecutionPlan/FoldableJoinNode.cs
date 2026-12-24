@@ -874,6 +874,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (JoinType == QualifiedJoinType.FullOuter)
                 return false;
 
+            if (JoinHint != JoinHint.None && JoinHint != JoinHint.Loop)
+                return false;
+
             // If the inner source has an estimated row count of 1, convert to a nested loop node
             // and remove any previously added sort node.
             var joinType = JoinType;

@@ -5536,7 +5536,8 @@ namespace MarkMpn.Sql4Cds.Engine
 
                 BaseJoinNode joinNode;
 
-                if (joinConditionVisitor.LhsKey != null && joinConditionVisitor.RhsKey != null && joinConditionVisitor.LhsKey.GetColumnName() == lhsSchema.PrimaryKey)
+                if (joinConditionVisitor.LhsKey != null && joinConditionVisitor.RhsKey != null && joinConditionVisitor.LhsKey.GetColumnName() == lhsSchema.PrimaryKey
+                    && (join.JoinHint == JoinHint.None || join.JoinHint == JoinHint.Merge || join.JoinHint == JoinHint.Remote))
                 {
                     joinNode = new MergeJoinNode
                     {
@@ -5546,10 +5547,12 @@ namespace MarkMpn.Sql4Cds.Engine
                         RightAttribute = joinConditionVisitor.RhsKey.Clone(),
                         Expressions = { joinConditionVisitor.JoinCondition },
                         JoinType = join.QualifiedJoinType,
+                        JoinHint = join.JoinHint,
                         AdditionalJoinCriteria = join.SearchCondition.RemoveCondition(joinConditionVisitor.JoinCondition).Clone()
                     };
                 }
-                else if (joinConditionVisitor.LhsKey != null && joinConditionVisitor.RhsKey != null && joinConditionVisitor.RhsKey.GetColumnName() == rhsSchema.PrimaryKey)
+                else if (joinConditionVisitor.LhsKey != null && joinConditionVisitor.RhsKey != null && joinConditionVisitor.RhsKey.GetColumnName() == rhsSchema.PrimaryKey
+                    && (join.JoinHint == JoinHint.None || join.JoinHint == JoinHint.Merge || join.JoinHint == JoinHint.Remote))
                 {
                     joinNode = new MergeJoinNode
                     {
@@ -5558,6 +5561,7 @@ namespace MarkMpn.Sql4Cds.Engine
                         RightSource = lhs,
                         RightAttribute = joinConditionVisitor.LhsKey.Clone(),
                         Expressions = { joinConditionVisitor.JoinCondition },
+                        JoinHint = join.JoinHint,
                         AdditionalJoinCriteria = join.SearchCondition.RemoveCondition(joinConditionVisitor.JoinCondition).Clone()
                     };
 
@@ -5580,7 +5584,8 @@ namespace MarkMpn.Sql4Cds.Engine
                             break;
                     }
                 }
-                else if (joinConditionVisitor.LhsKey != null && joinConditionVisitor.RhsKey != null)
+                else if (joinConditionVisitor.LhsKey != null && joinConditionVisitor.RhsKey != null
+                    && (join.JoinHint == JoinHint.None || join.JoinHint == JoinHint.Hash || join.JoinHint == JoinHint.Remote))
                 {
                     joinNode = new HashJoinNode
                     {
@@ -5590,10 +5595,11 @@ namespace MarkMpn.Sql4Cds.Engine
                         RightAttribute = joinConditionVisitor.RhsKey.Clone(),
                         Expressions = { joinConditionVisitor.JoinCondition },
                         JoinType = join.QualifiedJoinType,
+                        JoinHint = join.JoinHint,
                         AdditionalJoinCriteria = join.SearchCondition.RemoveCondition(joinConditionVisitor.JoinCondition).Clone()
                     };
                 }
-                else
+                else if (join.JoinHint == JoinHint.None || join.JoinHint == JoinHint.Loop)
                 {
                     // Spool the inner table so the results can be reused by the nested loop
                     rhs = new TableSpoolNode(rhs, context) { SpoolType = SpoolType.Eager, IsPerformanceSpool = true };
@@ -5603,8 +5609,13 @@ namespace MarkMpn.Sql4Cds.Engine
                         LeftSource = lhs,
                         RightSource = rhs,
                         JoinType = join.QualifiedJoinType,
+                        JoinHint = join.JoinHint,
                         JoinCondition = join.SearchCondition.Clone()
                     };
+                }
+                else
+                {
+                    throw new NotSupportedQueryFragmentException(Sql4CdsError.HintsPreventQueryPlan(join));
                 }
 
                 BooleanExpression additionalCriteria = (joinNode as FoldableJoinNode)?.AdditionalJoinCriteria ?? (joinNode as NestedLoopNode)?.JoinCondition;

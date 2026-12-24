@@ -261,6 +261,12 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (folded != this)
                 return folded;
 
+            if (JoinHint == JoinHint.Remote)
+            {
+                // If we couldn't fold the join into the FetchXML, we can't satisfy the REMOTE join hint.
+                throw new NotSupportedQueryFragmentException(Sql4CdsError.HintsPreventQueryPlan(null));
+            }
+
             var hashJoin = new HashJoinNode
             {
                 LeftSource = LeftSource,
@@ -297,7 +303,16 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 var rightType = rightSchema.Schema[rightColumn].Type;
 
                 if (!IsConsistentSortTypes(leftType, rightType))
+                {
+                    if (JoinHint == JoinHint.Merge)
+                    {
+                        // TODO: We can work around this by adding a computed column to one side of the join which converts the
+                        // value to the same type as the other side
+                        throw new NotSupportedQueryFragmentException(Sql4CdsError.HintsPreventQueryPlan(null));
+                    }
+
                     return hashJoin.FoldQuery(context, hints);
+                }
             }
 
             // This is a many-to-many join if the left attribute is not unique
@@ -350,7 +365,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             RightSource.Parent = this;
 
             // If we couldn't fold the sorts, it's probably faster to use a hash join instead if we only want partial results
-            if (LeftSource != _leftSort && RightSource != _rightSort)
+            if (LeftSource != _leftSort && RightSource != _rightSort
+                || JoinHint == JoinHint.Merge)
                 return this;
 
             hashJoin.LeftSource = (LeftSource == _leftSort) ? _leftSort.Source : LeftSource;
@@ -429,6 +445,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 ManyToMany = ManyToMany,
                 ComparisonType = ComparisonType,
                 AntiJoin = AntiJoin,
+                JoinHint = JoinHint,
             };
 
             foreach (var attr in LeftAttributes)

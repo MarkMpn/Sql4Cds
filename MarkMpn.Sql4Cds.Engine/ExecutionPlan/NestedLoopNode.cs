@@ -142,6 +142,13 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
             if (JoinType == QualifiedJoinType.FullOuter)
             {
+                if (JoinHint == JoinHint.Loop)
+                {
+                    // TODO: We can work around this by doing a concatenate of this join as a left outer join
+                    // followed by a left anti semijoin of the sources in the opposite order.
+                    throw new NotSupportedQueryFragmentException(Sql4CdsError.HintsPreventQueryPlan(null));
+                }
+
                 // Full outer join isn't supported, so use a merge join instead. It will use its many-to-many version with
                 // an internal work table so we can also remove any table spool applied to the right side
                 if (RightSource is TableSpoolNode innerSpool)
@@ -403,7 +410,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 RightSource = (IDataExecutionPlanNodeInternal)RightSource?.Clone(),
                 SemiJoin = SemiJoin,
                 OutputLeftSchema = OutputLeftSchema,
-                OutputRightSchema = OutputRightSchema
+                OutputRightSchema = OutputRightSchema,
+                JoinHint = JoinHint,
             };
 
             foreach (var kvp in DefinedValues)

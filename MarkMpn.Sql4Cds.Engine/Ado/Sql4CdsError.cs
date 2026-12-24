@@ -1021,6 +1021,11 @@ namespace MarkMpn.Sql4Cds.Engine
             return Create(4870, null, Collation.USEnglish.ToSqlString(filename), Collation.USEnglish.ToSqlString(error));
         }
 
+        internal static Sql4CdsError HintsPreventQueryPlan(TSqlFragment fragment)
+        {
+            return Create(8622, fragment);
+        }
+
         private static string GetTypeName(DataTypeReference type)
         {
             if (type is SqlDataTypeReference sqlType)
