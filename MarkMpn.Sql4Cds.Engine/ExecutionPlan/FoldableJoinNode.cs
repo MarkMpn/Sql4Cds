@@ -336,6 +336,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 leftKey == leftSchema.PrimaryKey)
                 return join;
 
+            if (join.JoinHint != JoinHint.None && join.JoinHint != JoinHint.Hash)
+                return join;
+
             var hash = new HashJoinNode
             {
                 AdditionalJoinCriteria = merge.AdditionalJoinCriteria,
