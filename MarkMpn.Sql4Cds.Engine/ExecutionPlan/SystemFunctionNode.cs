@@ -67,6 +67,25 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                         primaryKey: null,
                         sortOrder: null);
 
+                case SystemFunction.temptables:
+                    return new NodeSchema(
+                        schema: new ColumnList
+                        {
+                            [PrefixWithAlias("name")] = new ColumnDefinition(DataTypeHelpers.NVarChar(128, dataSource.DefaultCollation, CollationLabel.CoercibleDefault), false, false, isWildcardable: true),
+                            [PrefixWithAlias("row_count")] = new ColumnDefinition(DataTypeHelpers.BigInt, false, false, isWildcardable: true),
+                            [PrefixWithAlias("column_count")] = new ColumnDefinition(DataTypeHelpers.Int, false, false, isWildcardable: true),
+                            [PrefixWithAlias("is_internal")] = new ColumnDefinition(DataTypeHelpers.Bit, false, false, isWildcardable: true)
+                        },
+                        aliases: new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["name"] = new[] { PrefixWithAlias("name") },
+                            ["row_count"] = new[] { PrefixWithAlias("row_count") },
+                            ["column_count"] = new[] { PrefixWithAlias("column_count") },
+                            ["is_internal"] = new[] { PrefixWithAlias("is_internal") }
+                        },
+                        primaryKey: null,
+                        sortOrder: null);
+
                 case SystemFunction.messages:
                     return new NodeSchema(
                         schema: new ColumnList
@@ -112,6 +131,27 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     }
                     break;
 
+                case SystemFunction.temptables:
+                    foreach (System.Data.DataTable table in context.Session.TempDb.Tables)
+                    {
+                        var isUserCreated = table.ExtendedProperties["UserCreated"] is bool userCreated && userCreated;
+                        var columnCount = table.Columns.Count;
+
+                        // Exclude the automatically generated hidden primary key
+                        // from user-created temporary tables.
+                        if (isUserCreated)
+                            columnCount -= table.PrimaryKey.Length;
+
+                        yield return new Entity
+                        {
+                            [PrefixWithAlias("name")] = dataSource.DefaultCollation.ToSqlString(table.TableName),
+                            [PrefixWithAlias("row_count")] = (SqlInt64)table.Rows.Count,
+                            [PrefixWithAlias("column_count")] = (SqlInt32)columnCount,
+                            [PrefixWithAlias("is_internal")] = (SqlBoolean)!isUserCreated
+                        };
+                    }
+                    break;
+
                 case SystemFunction.messages:
                     foreach (var err in Sql4CdsError.GetAllErrors())
                     {
@@ -151,7 +191,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         fn_helpcollations,
 
         [SystemObjectType(SystemObjectType.View)]
-        messages
+        messages,
+
+        [SystemObjectType(SystemObjectType.View)]
+        temptables
     }
 
     enum SystemObjectType
