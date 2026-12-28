@@ -263,7 +263,7 @@ DROP TABLE #TempTable";
                 }
             }
         }
-S
+
         [TestMethod]
         public void TempTableRowCountChanges()
         {
