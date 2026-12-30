@@ -53,6 +53,20 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         }
 
         [TestMethod]
+        public void DynamicParallelReportsErrorFromLocalFinally()
+        {
+            var loop = new DynamicParallel<int, object, DynamicParallelLoopState>(
+                Enumerable.Range(0, 3),
+                new ParallelOptions { MaxDegreeOfParallelism = 1 },
+                () => null,
+                (item, state, local) => Task.CompletedTask,
+                (state, local) => throw new InvalidOperationException());
+
+            var ex = Assert.ThrowsException<AggregateException>(() => loop.ForEach(CancellationToken.None));
+            Assert.IsInstanceOfType(ex.InnerException, typeof(InvalidOperationException));
+        }
+
+        [TestMethod]
         public void ConstantScanTest()
         {
             var node = new ConstantScanNode
