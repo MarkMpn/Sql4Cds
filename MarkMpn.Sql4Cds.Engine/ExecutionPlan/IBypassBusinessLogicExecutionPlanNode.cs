@@ -63,6 +63,11 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             {
                 request.Parameters["BypassBusinessLogicExecutionStepIds"] = String.Join(",", node.BypassBusinessLogicExecutionStepIds);
             }
+
+            if (node.SuppressCallbackRegistrationExpanderJob)
+            {
+                request.Parameters["SuppressCallbackRegistrationExpanderJob"] = true;
+            }
         }
 
         private static BypassBusinessLogicExecution GetBypassBusinessLogicExecution(NodeCompilationContext context, IList<OptimizerHint> queryHints)
