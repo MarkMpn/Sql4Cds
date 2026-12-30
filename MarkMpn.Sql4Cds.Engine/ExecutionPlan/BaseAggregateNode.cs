@@ -113,6 +113,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                         aggregate.Value.ReturnType = DataTypeHelpers.NVarChar(4000, context.PrimaryDataSource.DefaultCollation, CollationLabel.Implicit);
                     }
                 }
+
+                // Return type of our custom BuildArray aggregate is a custom array type
+                if (aggregate.Value.AggregateType == AggregateType.BuildArray)
+                    aggregate.Value.ReturnType = DataTypeHelpers.Array(retType);
             }
         }
 
@@ -187,6 +191,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
                     case AggregateType.StringAgg:
                         values[aggregate.Key] = new StringAgg(selector, aggregate.Value.SourceType, aggregate.Value.ReturnType) { Separator = aggregate.Value.Separator };
+                        break;
+
+                    case AggregateType.BuildArray:
+                        values[aggregate.Key] = new BuildArray(selector, aggregate.Value.ReturnType);
                         break;
 
                     default:

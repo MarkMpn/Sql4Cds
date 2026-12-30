@@ -239,6 +239,9 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 return compute;
             }
 
+            FoldSpooledJoinToBatchedProbe(context, leftSchema, rightSchema, hints);
+            FoldSpooledJoinToProbe(context, leftSchema, rightSchema, hints);
+
             if (RightSource is TableSpoolNode spool && spool.Producer == null && LeftSource.EstimateRowsOut(context).Value <= 1)
             {
                 RightSource = spool.Source;
@@ -301,6 +304,308 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
 
             return this;
+        }
+
+        private void FoldSpooledJoinToBatchedProbe(NodeCompilationContext context, INodeSchema leftSchema, INodeSchema rightSchema, IList<OptimizerHint> hints)
+        {
+            if ((JoinType == QualifiedJoinType.Inner || JoinType == QualifiedJoinType.LeftOuter) &&
+                RightSource is TableSpoolNode rightSpool &&
+                ExtractComparisionCondition(JoinCondition, leftSchema, rightSchema, out var leftAttr, out var rightAttr, out var remainingCondition))
+            {
+                // If we've got a simple equality condition, we can create batches of the values from the left source using
+                // a window function and then use those batches to filter the right source. This is more efficient than a
+                // naive nested loop probing on each individual value as it reduces the round trips to the server, and more
+                // efficient than a hash or merge join that has to retrieve a lot of values that might not match. This requires
+                // an internal SqlArray type to hold the batched values which is calculated by a custom BUILD_ARRAY window
+                // aggregate function. This is aggregated in batches of 100 rows via the standard ROW_NUMBER window function.
+                // The nested loop passes this down to a table spool node to ensure the results are cached across all 100 rows,
+                // and the final equality condition is applied in the join condition as normal.
+                var rightSource = rightSpool.Source;
+
+                var innerParameterTypes = GetInnerParameterTypes(leftSchema);
+                var innerContext = context.CreateChildContext(innerParameterTypes);
+
+                // We've got a spool on the right hand side, which we'll fill in pages. Estimate 1000 rows per page. Assume each
+                // row on the left hand side has a unique value for the probe column. As we'll be getting those values in batches
+                // of 100 we can work out how many probe requests we'd need to make to get the matching values, and therefore whether
+                // this optimization actually reduces the number of API requests.
+                var leftCount = LeftSource.EstimateRowsOut(context).Value;
+                var probeCount = leftCount / 100;
+                var spoolPages = RightSource.EstimateRowsOut(innerContext).Value / 1000;
+                if (leftCount <= 1 || probeCount >= spoolPages)
+                    return;
+
+                var leftSource = LeftSource;
+                var segmentCol = context.GetExpressionName();
+                var rowNumberCol = context.GetExpressionName();
+                var batchNumberCol = context.GetExpressionName();
+                var batchSegmentCol = context.GetExpressionName();
+                var batchValuesCol = context.GetExpressionName();
+                var batchValuesExpr = "@" + context.GetExpressionName();
+                var individualValueExpr = "@" + context.GetExpressionName();
+                leftSource = new SegmentNode
+                {
+                    Source = leftSource,
+                    SegmentColumn = segmentCol,
+                    GroupBy = new List<string>(),
+                };
+                leftSource = new SequenceProjectNode
+                {
+                    Source = leftSource,
+                    SegmentColumn = segmentCol,
+                    DefinedValues =
+                    {
+                        [rowNumberCol] = new Aggregate
+                        {
+                            AggregateType = AggregateType.RowNumber,
+                            ReturnType = DataTypeHelpers.BigInt
+                        }
+                    },
+                };
+                leftSource = new ComputeScalarNode
+                {
+                    Source = leftSource,
+                    Columns =
+                    {
+                        [batchNumberCol] = new BinaryExpression
+                        {
+                            FirstExpression = rowNumberCol.ToColumnReference(),
+                            BinaryExpressionType = BinaryExpressionType.Divide,
+                            SecondExpression = new IntegerLiteral { Value = "100" }
+                        }
+                    },
+                };
+                leftSource = new SegmentNode
+                {
+                    Source = leftSource,
+                    SegmentColumn = batchSegmentCol,
+                    GroupBy = new List<string> { batchNumberCol },
+                };
+                var spoolProducer = new TableSpoolNode(leftSource, context)
+                {
+                    SpoolType = SpoolType.Lazy,
+                    SegmentColumn = batchSegmentCol,
+                };
+                leftSource = spoolProducer;
+
+                var spoolConsumerAggregate = new TableSpoolNode(spoolProducer)
+                {
+                    SpoolType = spoolProducer.SpoolType,
+                };
+                var aggregate = new StreamAggregateNode
+                {
+                    Source = spoolConsumerAggregate,
+                    Aggregates =
+                    {
+                        [batchValuesCol] = new Aggregate
+                        {
+                            AggregateType = AggregateType.BuildArray,
+                            Distinct = true,
+                            SqlExpression = leftAttr.ToColumnReference(),
+                        }
+                    }
+                };
+                var spoolConsumer = new TableSpoolNode(spoolProducer)
+                {
+                    SpoolType = spoolProducer.SpoolType,
+                };
+                var loop1 = new NestedLoopNode
+                {
+                    LeftSource = aggregate,
+                    RightSource = spoolConsumer
+                };
+                var loop2 = new NestedLoopNode
+                {
+                    LeftSource = spoolProducer,
+                    RightSource = loop1
+                };
+
+                if (OuterReferences == null)
+                    OuterReferences = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                OuterReferences[batchValuesCol] = batchValuesExpr;
+                OuterReferences[leftAttr] = individualValueExpr;
+
+                innerParameterTypes[batchValuesExpr] = DataTypeHelpers.Array(leftSchema.Schema[leftAttr].Type);
+                innerParameterTypes[individualValueExpr] = leftSchema.Schema[leftAttr].Type;
+                innerContext = context.CreateChildContext(innerParameterTypes);
+
+                rightSource = new FilterNode
+                {
+                    Filter = new InPredicate
+                    {
+                        Expression = rightAttr.ToColumnReference(),
+                        Values =
+                        {
+                            new VariableReference { Name = batchValuesExpr }
+                        }
+                    },
+                    Source = rightSource,
+                    Parent = this
+                };
+                var foldedRightSource = rightSource.FoldQuery(innerContext, hints);
+
+                if (foldedRightSource != rightSource || (foldedRightSource is FilterNode filter && filter.HasFoldedToVirtualDataSource))
+                {
+                    LeftSource = loop2;
+                    JoinCondition = remainingCondition;
+                    RightSource = new IndexSpoolNode
+                    {
+                        Source = foldedRightSource,
+                        KeyColumn = rightAttr,
+                        SeekValue = individualValueExpr,
+                        Parent = this
+                    }.FoldQuery(innerContext, hints);
+
+                    foldedRightSource.Parent = RightSource;
+                }
+                else
+                {
+                    // Couldn't fold the filter into the right source, so remove the outer reference and leave the join condition as-is
+                    OuterReferences.Remove(batchValuesCol);
+                    OuterReferences.Remove(leftAttr);
+
+                    if (OuterReferences.Count == 0)
+                        OuterReferences = null;
+                }
+            }
+        }
+
+        private void FoldSpooledJoinToProbe(NodeCompilationContext context, INodeSchema leftSchema, INodeSchema rightSchema, IList<OptimizerHint> hints)
+        {
+            if ((JoinType == QualifiedJoinType.Inner || JoinType == QualifiedJoinType.LeftOuter) &&
+                RightSource is TableSpoolNode rightSpool &&
+                ExtractComparisionCondition(JoinCondition, leftSchema, rightSchema, out var leftAttr, out var rightAttr, out var remainingCondition))
+            {
+                // If we've got a condition which compares values from the left and right sources, extract the required
+                // values from the left side and push them down as parameters to the right side to allow it to do more efficient filtering.
+                var rightSource = RightSource;
+
+                var innerParameterTypes = GetInnerParameterTypes(leftSchema);
+                var innerContext = context.CreateChildContext(innerParameterTypes);
+
+                // We'll normally have a table spool node on our right side already. If we know we will only have a small
+                // number of rows on the left side, we can remove that spool and just use the source directly. This allows
+                // us to only retrieve the exact records we need, which might be significantly smaller than the full table
+                // that we would otherwise retrieve and spool. Assume a page size of 1000 rows - if we can fill the table spool
+                // in fewer API requests than we would need to do individual probes from the left side, we should keep the spool.
+                var probeCount = LeftSource.EstimateRowsOut(context).Value;
+                var spoolPages = RightSource.EstimateRowsOut(innerContext).Value / 1000;
+                if (probeCount <= 1 || probeCount < spoolPages)
+                    rightSource = rightSpool.Source;
+
+                if (OuterReferences == null)
+                    OuterReferences = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                var expr = "@" + context.GetExpressionName();
+                OuterReferences[leftAttr] = expr;
+
+                innerParameterTypes[expr] = leftSchema.Schema[leftAttr].Type;
+                innerContext = context.CreateChildContext(innerParameterTypes);
+
+                rightSource = new FilterNode
+                {
+                    Filter = new BooleanComparisonExpression
+                    {
+                        FirstExpression = rightAttr.ToColumnReference(),
+                        ComparisonType = BooleanComparisonType.Equals,
+                        SecondExpression = new VariableReference { Name = expr }
+                    },
+                    Source = rightSource,
+                    Parent = this
+                };
+                var foldedRightSource = rightSource.FoldQuery(innerContext, hints);
+
+                if (foldedRightSource != rightSource || (foldedRightSource is FilterNode filter && filter.HasFoldedToVirtualDataSource))
+                {
+                    JoinCondition = remainingCondition;
+                    RightSource = foldedRightSource;
+                    RightSource.Parent = this;
+                }
+                else
+                {
+                    // Couldn't fold the filter into the right source, so remove the outer reference and leave the join condition as-is
+                    OuterReferences.Remove(leftAttr);
+
+                    if (OuterReferences.Count == 0)
+                        OuterReferences = null;
+                }
+            }
+        }
+
+        private static bool ExtractComparisionCondition(BooleanExpression joinCondition, INodeSchema leftSchema, INodeSchema rightSchema, out string leftAttribute, out string rightAttribute, out BooleanExpression remainingCondition)
+        {
+            leftAttribute = null;
+            rightAttribute = null;
+            remainingCondition = null;
+
+            if (joinCondition is BooleanComparisonExpression cmp &&
+                cmp.ComparisonType == BooleanComparisonType.Equals &&
+                cmp.FirstExpression is ColumnReferenceExpression col1 &&
+                cmp.SecondExpression is ColumnReferenceExpression col2)
+            {
+                // Check col1 is from the left input and col2 is from the right, or vice versa
+                if (leftSchema.ContainsColumn(col1.GetColumnName(), out leftAttribute) &&
+                    rightSchema.ContainsColumn(col2.GetColumnName(), out rightAttribute))
+                {
+                    return true;
+                }
+                else if (leftSchema.ContainsColumn(col2.GetColumnName(), out leftAttribute) &&
+                    rightSchema.ContainsColumn(col1.GetColumnName(), out rightAttribute))
+                {
+                    return true;
+                }
+            }
+            else if (joinCondition is BooleanBinaryExpression bin &&
+                bin.BinaryExpressionType == BooleanBinaryExpressionType.And)
+            {
+                if (ExtractComparisionCondition(bin.FirstExpression, leftSchema, rightSchema, out leftAttribute, out rightAttribute, out remainingCondition))
+                {
+                    if (remainingCondition == null)
+                    {
+                        remainingCondition = bin.SecondExpression;
+                    }
+                    else
+                    {
+                        remainingCondition = new BooleanBinaryExpression
+                        {
+                            BinaryExpressionType = BooleanBinaryExpressionType.And,
+                            FirstExpression = remainingCondition,
+                            SecondExpression = bin.SecondExpression
+                        };
+                    }
+
+                    return true;
+                }
+                else if (ExtractComparisionCondition(bin.SecondExpression, leftSchema, rightSchema, out leftAttribute, out rightAttribute, out remainingCondition))
+                {
+                    if (remainingCondition == null)
+                    {
+                        remainingCondition = bin.FirstExpression;
+
+                    }
+                    else
+                    {
+                        remainingCondition = new BooleanBinaryExpression
+                        {
+                            BinaryExpressionType = BooleanBinaryExpressionType.And,
+                            FirstExpression = remainingCondition,
+                            SecondExpression = bin.FirstExpression
+                        };
+                    }
+                    
+                    return true;
+                }
+            }
+            else if (joinCondition is BooleanParenthesisExpression paren)
+            {
+                if (ExtractComparisionCondition(paren.Expression, leftSchema, rightSchema, out leftAttribute, out rightAttribute, out remainingCondition))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override void AddRequiredColumns(NodeCompilationContext context, IList<string> requiredColumns)

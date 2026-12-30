@@ -89,7 +89,10 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (table == null)
                 return new RowCountEstimate(0);
 
-            return new RowCountEstimate(table.Rows.Count);
+            if (table.ExtendedProperties.ContainsKey("RecordCount"))
+                return new RowCountEstimate((int)table.ExtendedProperties["RecordCount"]);
+            else
+                return new RowCountEstimate(table.Rows.Count);
         }
 
         protected override IEnumerable<Entity> ExecuteInternal(NodeExecutionContext context)

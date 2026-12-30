@@ -23,7 +23,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         StringAgg,
         RowNumber,
         Rank,
-        DenseRank
+        DenseRank,
+        BuildArray,
     }
 
     /// <summary>
@@ -839,6 +840,41 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         public override object Reset()
         {
             return new State();
+        }
+    }
+
+    class BuildArray : AggregateFunction
+    {
+        class State
+        {
+            public List<INullable> Values { get; } = new List<INullable>();
+        }
+
+        public BuildArray(Func<object> selector, DataTypeReference type) : base(selector)
+        {
+            Type = DataTypeHelpers.Array(type);
+        }
+
+        public override DataTypeReference Type { get; }
+
+        public override object GetValue(object state)
+        {
+            return new SqlArray(((State)state).Values.ToArray());
+        }
+
+        public override object Reset()
+        {
+            return new State();
+        }
+
+        protected override void Update(object value, ExpressionExecutionContext context, object state)
+        {
+            ((State)state).Values.Add((INullable)value);
+        }
+
+        protected override void UpdatePartition(object value, ExpressionExecutionContext context, object state)
+        {
+            ((State)state).Values.Add((INullable)value);
         }
     }
 }

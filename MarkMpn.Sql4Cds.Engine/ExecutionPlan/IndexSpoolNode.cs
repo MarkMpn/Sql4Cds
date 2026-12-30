@@ -22,6 +22,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         private Func<INullable, ExpressionExecutionContext, INullable> _seekSelector;
         private Stack<Entity> _stack;
         private INodeSchema _workTableSchema;
+        private Dictionary<string, INullable> _boundVariableValues;
+        private string[] _boundVariableNames;
 
         public IndexSpoolNode() { }
 
@@ -60,6 +62,14 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
         [Browsable(false)]
         public ISpoolProducerNode LastClone { get; private set; }
+
+        /// <summary>
+        /// Returns the number of times the node has been rebound
+        /// </summary>
+        [Category("Statistics")]
+        [Description("Returns the number of times the node has been rebound")]
+        [BrowsableInEstimatedPlan(false)]
+        public int Rebinds { get; private set; }
 
         public override void AddRequiredColumns(NodeCompilationContext context, IList<string> requiredColumns)
         {
@@ -124,6 +134,11 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             base.FinishedFolding(context);
 
             _workTableSchema = Source.GetSchema(context);
+
+            _boundVariableNames = Source
+                .GetVariables(true)
+                .Distinct()
+                .ToArray();
         }
 
         private IDataExecutionPlanNodeInternal FoldCTEToFetchXml(NodeCompilationContext context, IList<OptimizerHint> hints)
@@ -435,6 +450,20 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (WithStack)
                 return ExecuteInternalWithStack(context);
 
+            // Check if this is a rebind or rewind based on the variable values captured from the previous execution
+            if (_boundVariableNames != null && _boundVariableNames.Length > 0)
+            {
+                var newVariableValues = _boundVariableNames
+                    .ToDictionary(n => n, n => context.ParameterValues[n], StringComparer.OrdinalIgnoreCase);
+
+                if (_boundVariableValues == null || _boundVariableNames.Any(n => !_boundVariableValues[n].Equals(newVariableValues[n])))
+                {
+                    _boundVariableValues = newVariableValues;
+                    _hashTable = null;
+                    Rebinds++;
+                }
+            }
+
             var eec = new ExpressionExecutionContext(context);
 
             // Build an internal hash table of the source indexed by the key column
@@ -493,6 +522,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 _seekSelector = _seekSelector,
                 WithStack = WithStack,
                 _workTableSchema = _workTableSchema,
+                _boundVariableNames = _boundVariableNames,
             };
 
             LastClone = clone;

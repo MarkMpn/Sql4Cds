@@ -4,6 +4,7 @@ using System.Data.SqlTypes;
 using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
+using MarkMpn.Sql4Cds.Engine.ExecutionPlan;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace MarkMpn.Sql4Cds.Engine
@@ -75,6 +76,16 @@ namespace MarkMpn.Sql4Cds.Engine
         public static SqlDataTypeReference BigInt { get; } = new SqlDataTypeReference { SqlDataTypeOption = SqlDataTypeOption.BigInt };
 
         public static SqlDataTypeReference RowVersion { get; } = new SqlDataTypeReference { SqlDataTypeOption = SqlDataTypeOption.Rowversion };
+
+        public static UserDataTypeReference Array(DataTypeReference elementType)
+        {
+            return new ArrayUserDataTypeReference
+            {
+                Name = new SchemaObjectName { Identifiers = { new Identifier { Value = typeof(SqlArray).FullName } } },
+                NetType = typeof(SqlArray),
+                ElementType = elementType
+            };
+        }
 
         public static UserDataTypeReference Object(Type type)
         {
@@ -533,6 +544,31 @@ namespace MarkMpn.Sql4Cds.Engine
         }
 
         /// <summary>
+        /// Determines whether the specified data type reference represents an array type.
+        /// </summary>
+        /// <param name="type">The data type reference to evaluate.</param>
+        /// <returns><see langword="true"/> if <paramref name="type"/> is an <see cref="ArrayUserDataTypeReference"/>; otherwise,
+        /// <see langword="false"/>.</returns>
+        public static bool IsArray(this DataTypeReference type)
+        {
+            return type is ArrayUserDataTypeReference;
+        }
+
+        /// <summary>
+        /// Gets the type of values stored in an array
+        /// </summary>
+        /// <param name="type">The type of the array</param>
+        /// <returns>The type of elements in the array</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The <paramref name="type"/> does not represent an array</exception>
+        public static DataTypeReference GetElementType(this DataTypeReference type)
+        {
+            if (!(type is ArrayUserDataTypeReference arrayType))
+                throw new ArgumentOutOfRangeException(nameof(type));
+
+            return arrayType.ElementType;
+        }
+
+        /// <summary>
         /// Parses a data type from a string
         /// </summary>
         /// <param name="context">The context in which the type name is being parsed</param>
@@ -852,5 +888,10 @@ namespace MarkMpn.Sql4Cds.Engine
     class NetUserDataTypeReference : UserDataTypeReference
     {
         public Type NetType { get; set; }
+    }
+
+    class ArrayUserDataTypeReference : NetUserDataTypeReference
+    {
+        public DataTypeReference ElementType { get; set; }
     }
 }

@@ -59,12 +59,22 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     if (!_filter.Items.Contains(_condition))
                         _filter.Items = _filter.Items.Except(new[] { _contradiction }).Concat(new[] { _condition }).ToArray();
 
-                    var formatted = FetchXmlScan.FormatConditionValue(value, options);
-
-                    if (_value != null)
-                        _value.Value = formatted;
+                    if (value is SqlArray array)
+                    {
+                        _condition.Items = array.Values
+                            .Select(v => FetchXmlScan.FormatConditionValue(v, options))
+                            .Select(v => new conditionValue { Value = v })
+                            .ToArray();
+                    }
                     else
-                        _condition.value = formatted;
+                    {
+                        var formatted = FetchXmlScan.FormatConditionValue(value, options);
+
+                        if (_value != null)
+                            _value.Value = formatted;
+                        else
+                            _condition.value = formatted;
+                    }
                 }
             }
         }

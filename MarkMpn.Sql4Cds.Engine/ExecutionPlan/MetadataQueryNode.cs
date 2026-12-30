@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Threading.Tasks;
+using MarkMpn.Sql4Cds.Engine.Visitors;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
@@ -634,9 +635,19 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     targetValueType = targetValueType.GetGenericArguments()[0];
 
                 if (condition.Value is ScalarExpression expression)
-                    condition.Value = CompileExpression(expression, ecc, targetValueType);
+                {
+                    if (expression.GetVariables().Any(v => ecc.ParameterTypes[v].IsArray()))
+                        condition.Value = CompileArrayExpression(expression, ecc, targetValueType);
+                    else
+                        condition.Value = CompileExpression(expression, ecc, targetValueType);
+                }
                 else if (condition.Value is IList<ScalarExpression> expressions)
-                    condition.Value = new CompiledExpressionList(expressions.Select(e => CompileExpression(e, ecc, targetValueType))) { ElementType = targetValueType };
+                {
+                    if (expressions.Count == 1 && expressions[0].GetVariables().Any(v => ecc.ParameterTypes[v].IsArray()))
+                        condition.Value = CompileArrayExpression(expressions[0], ecc, targetValueType);
+                    else
+                        condition.Value = new CompiledExpressionList(expressions.Select(e => CompileExpression(e, ecc, targetValueType))) { ElementType = targetValueType };
+                }
             }
         }
 
@@ -653,6 +664,54 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             var netConverter = SqlTypeConverter.GetConversion(targetNetType, targetValueType);
 
             return new CompiledExpression(expression, context => netConverter(sqlConverter((INullable)expr(context), context), context));
+        }
+
+        private CompiledExpression CompileArrayExpression(ScalarExpression expression, ExpressionCompilationContext ecc, Type targetValueType)
+        {
+            // Identify the array variable
+            var arrayVar = expression.GetVariables().Single(v => ecc.ParameterTypes[v].IsArray());
+
+            // Create an alternative compilation context that uses the element type of the array variable
+            var elementType = ecc.ParameterTypes[arrayVar].GetElementType();
+            var elementEcc = new ExpressionCompilationContext(
+                ecc.Session,
+                ecc.Options,
+                ecc.ParameterTypes.Layer(new Dictionary<string, DataTypeReference> { [arrayVar] = elementType }).Unlayer(ecc.Session.GlobalVariableTypes),
+                ecc.Schema,
+                ecc.NonAggregateSchema);
+
+            // Compile the expression to return the SQL value
+            var expr = expression.Compile(elementEcc);
+            expression.GetType(elementEcc, out var exprSqlType);
+
+            var targetSqlType = GetPropertyType(targetValueType);
+            var sqlConverter = SqlTypeConverter.GetConversion(exprSqlType, targetSqlType);
+
+            var targetNetType = targetSqlType.ToNetType(out _);
+            var netConverter = SqlTypeConverter.GetConversion(targetNetType, targetValueType);
+
+            return new CompiledExpression(expression, context => EvaluateArray(context, arrayVar, elementType, targetValueType, netConverter, sqlConverter, expr));
+        }
+
+        private object EvaluateArray(ExpressionExecutionContext context, string arrayVar, DataTypeReference elementType, Type targetElementType, Func<object,ExpressionExecutionContext,object> netConverter, Func<INullable,ExpressionExecutionContext,INullable> sqlConverter, Func<ExpressionExecutionContext,object> expr)
+        {
+            var array = (SqlArray)context.ParameterValues[arrayVar];
+            var convertedArray = Array.CreateInstance(targetElementType, array.Values.Length);
+            var elementEec = new ExpressionExecutionContext(
+                context.Session,
+                context.Options,
+                context.ParameterTypes.Layer(new Dictionary<string, DataTypeReference> { [arrayVar] = elementType }).Unlayer(context.Session.GlobalVariableTypes),
+                context.ParameterValues.Layer(new Dictionary<string, INullable> { [arrayVar] = array }).Unlayer(context.Session.GlobalVariableValues),
+                context.Log,
+                context.Entity);
+
+            for (var i = 0; i < array.Values.Length; i++)
+            {
+                elementEec.ParameterValues[arrayVar] = array.Values[i];
+                convertedArray.SetValue(netConverter(sqlConverter((INullable)expr(elementEec), elementEec), elementEec), i);
+            }
+
+            return convertedArray;
         }
 
         public override INodeSchema GetSchema(NodeCompilationContext context)
@@ -1403,6 +1462,54 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     criteria.Filters.Add(replacementFilter);
                 }
             }
+        }
+
+        protected override IEnumerable<string> GetVariablesInternal()
+        {
+            var variables = Enumerable.Empty<string>();
+
+            if (Query == null)
+                return variables;
+
+            if (Query.Criteria != null)
+                variables = variables.Concat(GetVariables(Query.Criteria));
+
+            if (Query.AttributeQuery?.Criteria != null)
+                variables = variables.Concat(GetVariables(Query.AttributeQuery.Criteria));
+
+            if (Query.KeyQuery?.Criteria != null)
+                variables = variables.Concat(GetVariables(Query.KeyQuery.Criteria));
+
+            if (Query.RelationshipQuery?.Criteria != null)
+                variables = variables.Concat(GetVariables(Query.RelationshipQuery.Criteria));
+
+            return variables.Distinct();
+        }
+
+        private static IEnumerable<string> GetVariables(MetadataFilterExpression criteria)
+        {
+            foreach (var cond in criteria.Conditions)
+            {
+                foreach (var variable in GetVariables(cond))
+                    yield return variable;
+            }
+
+            foreach (var filter in criteria.Filters)
+            {
+                foreach (var variable in GetVariables(filter))
+                    yield return variable;
+            }
+        }
+
+        private static IEnumerable<string> GetVariables(MetadataConditionExpression cond)
+        {
+            if (cond.Value is CompiledExpression expr)
+                return expr.Expression.GetVariables();
+
+            if (cond.Value is CompiledExpressionList exprList)
+                return exprList.SelectMany(ex => ex.Expression.GetVariables());
+
+            return Enumerable.Empty<string>();
         }
 
         public override object Clone()

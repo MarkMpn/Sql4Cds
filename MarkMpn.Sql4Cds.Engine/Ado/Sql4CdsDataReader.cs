@@ -15,6 +15,7 @@ namespace MarkMpn.Sql4Cds.Engine
     {
         private readonly Sql4CdsConnection _connection;
         private readonly Sql4CdsCommand _command;
+        private readonly ExecutionPlanBuilder _planBuilder;
         private readonly IQueryExecutionOptions _options;
         private readonly CommandBehavior _behavior;
         private readonly LayeredDictionary<string, DataTypeReference> _parameterTypes;
@@ -32,10 +33,11 @@ namespace MarkMpn.Sql4Cds.Engine
         private int _resultSetsReturned;
         private bool _closed;
         
-        public Sql4CdsDataReader(Sql4CdsCommand command, IQueryExecutionOptions options, CommandBehavior behavior)
+        public Sql4CdsDataReader(Sql4CdsCommand command, ExecutionPlanBuilder planBuilder, IQueryExecutionOptions options, CommandBehavior behavior)
         {
             _connection = (Sql4CdsConnection)command.Connection;
             _command = command;
+            _planBuilder = planBuilder;
             _options = options;
             _behavior = behavior;
             _recordsAffected = -1;
@@ -143,6 +145,8 @@ namespace MarkMpn.Sql4Cds.Engine
 
                     if (node is IJitStatement unparsed)
                     {
+                        RefreshTempTableRowCounts();
+
                         var converted = unparsed.Compile();
                         var newPlan = new IRootExecutionPlanNodeInternal[_command.Plan.Length - 1 + converted.Length];
                         Array.Copy(_command.Plan, 0, newPlan, 0, _instructionPointer);
@@ -362,6 +366,15 @@ namespace MarkMpn.Sql4Cds.Engine
                 throw new Sql4CdsException(new Sql4CdsError(11, 0, 0, null, null, 0, _command.CancelledManually ? "Query was cancelled by user" : "Query timed out", null));
 
             return false;
+        }
+
+        private void RefreshTempTableRowCounts()
+        {
+            foreach (DataTable table in _context.Session.TempDb.Tables)
+            {
+                var optimizerCopy = _planBuilder.Session.TempDb.Tables[table.TableName];
+                optimizerCopy.ExtendedProperties["RecordCount"] = table.Rows.Count;
+            }
         }
 
         private void SetErrorLineNumbers(Sql4CdsException ex, IRootExecutionPlanNode node)

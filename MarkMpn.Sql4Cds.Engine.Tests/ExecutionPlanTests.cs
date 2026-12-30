@@ -3963,6 +3963,107 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         }
 
         [TestMethod]
+        public void CrossInstanceNestedLoopBatchJoin()
+        {
+            var options = new OptionsWrapper(this) { PrimaryDataSource = "uat" };
+            var dataSources = new Dictionary<string, DataSource>
+            {
+                ["uat"] = _dataSources["uat"].WithTableSizeCache(new FixedTableSizeCache(10)),
+                ["prod"] = _dataSources["prod"].WithTableSizeCache(new FixedTableSizeCache(100000))
+            };
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(dataSources, options), options);
+            var query = "SELECT uat.name, prod.name FROM uat.dbo.account AS uat INNER LOOP JOIN prod.dbo.account AS prod ON uat.accountid = prod.accountid AND uat.name <> prod.name";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var select = AssertNode<SelectNode>(plans[0]);
+            var loop = AssertNode<NestedLoopNode>(select.Source);
+            Assert.AreEqual(QualifiedJoinType.Inner, loop.JoinType);
+            Assert.AreEqual("uat.name <> prod.name", loop.JoinCondition.ToSql());
+            Assert.AreEqual("@Expr7", loop.OuterReferences["uat.accountid"]);
+
+            var batchWindowLoop1 = AssertNode<NestedLoopNode>(loop.LeftSource);
+            var batchWindowSpoolProducer = AssertNode<TableSpoolNode>(batchWindowLoop1.LeftSource);
+            var batchSegment = AssertNode<SegmentNode>(batchWindowSpoolProducer.Source);
+            var batchNumberCalculate = AssertNode<ComputeScalarNode>(batchSegment.Source);
+            var batchRowNumber = AssertNode<SequenceProjectNode>(batchNumberCalculate.Source);
+            var rowNumberSegment = AssertNode<SegmentNode>(batchRowNumber.Source);
+
+            var uatFetch = AssertNode<FetchXmlScan>(rowNumberSegment.Source);
+            Assert.AreEqual("uat", uatFetch.DataSource);
+            AssertFetchXml(uatFetch, @"
+                <fetch>
+                    <entity name='account'>
+                        <attribute name='accountid' />
+                        <attribute name='name' />
+                    </entity>
+                </fetch>");
+
+            var prodIndexSpool = AssertNode<IndexSpoolNode>(loop.RightSource);
+
+            var prodFetch = AssertNode<FetchXmlScan>(prodIndexSpool.Source);
+            Assert.AreEqual("prod", prodFetch.DataSource);
+            AssertFetchXml(prodFetch, @"
+                <fetch xmlns:generator='MarkMpn.SQL4CDS'>
+                    <entity name='account'>
+                        <attribute name='name' />
+                        <attribute name='accountid' />
+                        <filter>
+                            <condition attribute='accountid' operator='in'>
+                                <value generator:IsVariable='true'>@Expr6</value>
+                            </condition>
+                        </filter>
+                    </entity>
+                </fetch>");
+        }
+
+        [TestMethod]
+        public void CrossInstanceNestedLoopBatchMetadataJoin()
+        {
+            var options = new OptionsWrapper(this) { PrimaryDataSource = "uat" };
+            var dataSources = new Dictionary<string, DataSource>
+            {
+                ["uat"] = _dataSources["uat"].WithTableSizeCache(new FixedTableSizeCache(10)),
+                ["prod"] = _dataSources["prod"].WithTableSizeCache(new FixedTableSizeCache(100000))
+            };
+            var planBuilder = new ExecutionPlanBuilder(new SessionContext(dataSources, options), options);
+            var query = "SELECT uat.name, prod.logicalname FROM uat.dbo.account AS uat INNER LOOP JOIN prod.metadata.attribute AS prod ON uat.accountid = prod.metadataid AND uat.name <> prod.logicalname";
+
+            var plans = planBuilder.Build(query, null, out _);
+
+            Assert.AreEqual(1, plans.Length);
+
+            var select = AssertNode<SelectNode>(plans[0]);
+            var loop = AssertNode<NestedLoopNode>(select.Source);
+            Assert.AreEqual(QualifiedJoinType.Inner, loop.JoinType);
+            Assert.AreEqual("uat.name <> prod.logicalname", loop.JoinCondition.ToSql());
+            Assert.AreEqual("@Expr7", loop.OuterReferences["uat.accountid"]);
+
+            var batchWindowLoop1 = AssertNode<NestedLoopNode>(loop.LeftSource);
+            var batchWindowSpoolProducer = AssertNode<TableSpoolNode>(batchWindowLoop1.LeftSource);
+            var batchSegment = AssertNode<SegmentNode>(batchWindowSpoolProducer.Source);
+            var batchNumberCalculate = AssertNode<ComputeScalarNode>(batchSegment.Source);
+            var batchRowNumber = AssertNode<SequenceProjectNode>(batchNumberCalculate.Source);
+            var rowNumberSegment = AssertNode<SegmentNode>(batchRowNumber.Source);
+
+            var uatFetch = AssertNode<FetchXmlScan>(rowNumberSegment.Source);
+            Assert.AreEqual("uat", uatFetch.DataSource);
+            AssertFetchXml(uatFetch, @"
+                <fetch>
+                    <entity name='account'>
+                        <attribute name='accountid' />
+                        <attribute name='name' />
+                    </entity>
+                </fetch>");
+
+            var prodIndexSpool = AssertNode<IndexSpoolNode>(loop.RightSource);
+            var prodMetadata = AssertNode<MetadataQueryNode>(prodIndexSpool.Source);
+            Assert.AreEqual("@Expr6", ((CompiledExpression)prodMetadata.Query.AttributeQuery.Criteria.Conditions[0].Value).Expression.ToSql());
+        }
+
+        [TestMethod]
         public void CrossInstanceJoin()
         {
             var metadata1 = new AttributeMetadataCache(_service);
@@ -4316,7 +4417,7 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
         {
             var planBuilder = new ExecutionPlanBuilder(new SessionContext(_localDataSources, this), this);
 
-            var query = "SELECT DISTINCT account.accountid FROM metadata.entity INNER JOIN account ON entity.metadataid = account.accountid";
+            var query = "SELECT DISTINCT account.accountid FROM metadata.entity INNER MERGE JOIN account ON entity.metadataid = account.accountid";
 
             var plans = planBuilder.Build(query, null, out _);
 
@@ -4824,7 +4925,6 @@ namespace MarkMpn.Sql4Cds.Engine.Tests
             Assert.AreEqual(QualifiedJoinType.LeftOuter, nestedLoop.JoinType);
             Assert.AreEqual(1, nestedLoop.OuterReferences.Count);
             var outerReference = nestedLoop.OuterReferences["entity.metadataid"];
-            Assert.IsTrue(outerReference.StartsWith("@Cond"));
             var meta = AssertNode<MetadataQueryNode>(nestedLoop.LeftSource);
             var fetch = AssertNode<FetchXmlScan>(nestedLoop.RightSource);
             AssertFetchXml(fetch, $@"
@@ -7368,9 +7468,9 @@ WHERE c.firstname = 'Mark'";
             Assert.AreEqual(1, plans.Length);
 
             var select = AssertNode<SelectNode>(plans[0]);
-            var join = AssertNode<HashJoinNode>(select.Source);
-            var leftFetch = AssertNode<FetchXmlScan>(join.LeftSource);
-            var rightFetch = AssertNode<FetchXmlScan>(join.RightSource);
+            var join = AssertNode<NestedLoopNode>(select.Source);
+            var leftFetch = join.LeftSource.GetDescendents().OfType<FetchXmlScan>().Single();
+            var rightFetch = join.RightSource.GetDescendents().OfType<FetchXmlScan>().Single();
 
             AssertFetchXml(leftFetch, @"
                     <fetch xmlns:generator='MarkMpn.SQL4CDS'>
@@ -7391,6 +7491,9 @@ WHERE c.firstname = 'Mark'";
                             </link-entity>
                             <filter>
                                 <condition attribute='name' operator='not-null' />
+                                <condition attribute='name' operator='in'>
+                                    <value generator:IsVariable='true'>@Expr6</value>
+                                </condition>
                             </filter>
                         </entity>
                     </fetch>");

@@ -189,7 +189,32 @@ namespace MarkMpn.Sql4Cds.Engine
                 return dict;
             }
 
-            return new LayeredDictionary<TKey, TValue>(layered.Inner.Select(d => d.Unlayer(remove)).Where(d => d != null).ToArray());
+            return new LayeredDictionary<TKey, TValue>(layered.Flatten(d => d != remove).Where(d => d != null).ToArray());
+        }
+
+        public static IDictionary<TKey, TValue> Layer<TKey, TValue>(this IDictionary<TKey, TValue> dict, IDictionary<TKey, TValue> add)
+        {
+            if (dict is LayeredDictionary<TKey, TValue> layered)
+                return new LayeredDictionary<TKey, TValue>(new[] { add }.Concat(layered.Inner).ToArray());
+
+            return new LayeredDictionary<TKey, TValue>(add, dict);
+        }
+
+        public static IEnumerable<IDictionary<TKey, TValue>> Flatten<TKey, TValue>(this IDictionary<TKey, TValue> dict, Func<IDictionary<TKey, TValue>, bool> predicate)
+        {
+            if (dict is LayeredDictionary<TKey, TValue> layered)
+            {
+                foreach (var inner in layered.Inner.Where(predicate))
+                {
+                    foreach (var d in inner.Flatten(predicate))
+                        yield return d;
+                }
+            }
+            else
+            {
+                if (predicate(dict))
+                    yield return dict;
+            }
         }
     }
 }

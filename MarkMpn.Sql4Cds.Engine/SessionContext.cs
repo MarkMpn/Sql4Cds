@@ -214,6 +214,13 @@ namespace MarkMpn.Sql4Cds.Engine
             Cursors = new LayeredDictionary<string, CursorDeclarationBaseNode>(
                 clone.Cursors,
                 new Dictionary<string, CursorDeclarationBaseNode>(StringComparer.OrdinalIgnoreCase));
+
+            // Set properties on the temp tables to show how many rows there are without
+            // copying the rows themselves
+            foreach (DataTable table in clone.TempDb.Tables)
+            {
+                TempDb.Tables[table.TableName].ExtendedProperties["RecordCount"] = table.Rows.Count;
+            }
         }
 
         private void GetServerDetails()

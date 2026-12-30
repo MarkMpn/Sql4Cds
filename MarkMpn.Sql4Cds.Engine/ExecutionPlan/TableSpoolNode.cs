@@ -100,6 +100,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         private IEnumerable<Entity> _workTable;
         private HashSet<string> _addedColumns;
         private INodeSchema _workTableSchema;
+        private Dictionary<string, INullable> _boundVariableValues;
+        private string[] _boundVariableNames;
 
         /// <summary>
         /// The data source to cache
@@ -139,6 +141,14 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
         [Browsable(false)]
         public ISpoolProducerNode LastClone { get; private set; }
 
+        /// <summary>
+        /// Returns the number of times the node has been rebound
+        /// </summary>
+        [Category("Statistics")]
+        [Description("Returns the number of times the node has been rebound")]
+        [BrowsableInEstimatedPlan(false)]
+        public int Rebinds { get; private set; }
+
         internal int GetCount(NodeExecutionContext context)
         {
             if (_workTable == null)
@@ -149,6 +159,20 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
         protected override IEnumerable<Entity> ExecuteInternal(NodeExecutionContext context)
         {
+            // Check if this is a rebind or rewind based on the variable values captured from the previous execution
+            if (_boundVariableNames != null && _boundVariableNames.Length > 0)
+            {
+                var newVariableValues = _boundVariableNames
+                    .ToDictionary(n => n, n => context.ParameterValues[n], StringComparer.OrdinalIgnoreCase);
+
+                if (_boundVariableValues == null || _boundVariableNames.Any(n => !_boundVariableValues[n].Equals(newVariableValues[n])))
+                {
+                    _boundVariableValues = newVariableValues;
+                    _workTable = null;
+                    Rebinds++;
+                }
+            }
+
             if (Producer != null)
             {
                 foreach (var entity in Producer.GetWorkTable())
@@ -248,7 +272,14 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             base.FinishedFolding(context);
 
             if (Producer == null)
+            {
                 _workTableSchema = Source.GetSchema(context);
+
+                _boundVariableNames = Source
+                    .GetVariables(true)
+                    .Distinct()
+                    .ToArray();
+            }
         }
 
         public override void AddRequiredColumns(NodeCompilationContext context, IList<string> requiredColumns)
@@ -316,7 +347,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                 SpoolType = SpoolType,
                 SegmentColumn = SegmentColumn,
                 IsPerformanceSpool = IsPerformanceSpool,
-                _workTableSchema = _workTableSchema
+                _workTableSchema = _workTableSchema,
+                _boundVariableNames = _boundVariableNames,
             };
 
             LastClone = clone;

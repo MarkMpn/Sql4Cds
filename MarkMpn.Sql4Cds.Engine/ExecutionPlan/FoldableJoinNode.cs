@@ -2,14 +2,9 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using MarkMpn.Sql4Cds.Engine.FetchXml;
-using MarkMpn.Sql4Cds.Engine.Visitors;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
-using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Metadata;
-using Microsoft.Crm.Sdk.Messages;
 #if NETCOREAPP
 using Microsoft.PowerPlatform.Dataverse.Client;
 #else
@@ -23,8 +18,6 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
     /// </summary>
     abstract class FoldableJoinNode : BaseJoinNode
     {
-        private static int _nestedLoopCount;
-
         /// <summary>
         /// The attribute in the <see cref="OuterSource"/> to join on
         /// </summary>
@@ -192,7 +185,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     RightSource = AddNotNullFilter(RightSource, RightAttribute, context, hints, false);
             }
 
-            if (FoldSingleRowJoinToNestedLoop(context, hints, leftSchema, rightSchema, out folded))
+            if (FoldUnbalancedJoinToNestedLoop(context, hints, leftSchema, rightSchema, out folded))
                 return folded;
 
             return this;
@@ -870,7 +863,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             return false;
         }
 
-        private bool FoldSingleRowJoinToNestedLoop(NodeCompilationContext context, IList<OptimizerHint> hints, INodeSchema leftSchema, INodeSchema rightSchema, out IDataExecutionPlanNodeInternal folded)
+        private bool FoldUnbalancedJoinToNestedLoop(NodeCompilationContext context, IList<OptimizerHint> hints, INodeSchema leftSchema, INodeSchema rightSchema, out IDataExecutionPlanNodeInternal folded)
         {
             folded = null;
 
@@ -880,8 +873,21 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             if (JoinHint != JoinHint.None && JoinHint != JoinHint.Loop)
                 return false;
 
-            // If the inner source has an estimated row count of 1, convert to a nested loop node
-            // and remove any previously added sort node.
+            // If we're in a filter which is being folded, defer the decision to fold to a nested loop until after the filter
+            // has been applied
+            var isInFilterFolding = false;
+
+            foreach (var parent in this.GetAncestors().OfType<FilterNode>().Where(f => f.Folding))
+            {
+                isInFilterFolding = true;
+                parent.AddFoldingCallback(this);
+            }
+
+            if (isInFilterFolding)
+                return false;
+
+            // If the inner source has an estimated row count of 1, or is substantially smaller than the outer source,
+            // convert to a nested loop node and remove any previously added sort node.
             var joinType = JoinType;
             var leftSource = LeftSource;
             var rightSource = RightSource;
@@ -903,56 +909,58 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                     joinType = QualifiedJoinType.LeftOuter;
             }
 
-            if (leftSource.EstimatedRowsOut > 1)
+            if (leftSource.EstimatedRowsOut > 1 &&
+                leftSource.EstimatedRowsOut > rightSource.EstimatedRowsOut / 10)
                 return false;
-            
-            // Add the filter to the inner side of the nested loop
-            var outerReference = $"@Cond{++_nestedLoopCount}";
-            var filteredRightSource = new FilterNode
+
+            var joinCondition = new BooleanComparisonExpression
             {
-                Source = (IDataExecutionPlanNodeInternal)rightSource.Clone(),
-                Filter = new BooleanComparisonExpression
-                {
-                    FirstExpression = rightAttribute,
-                    ComparisonType = BooleanComparisonType.Equals,
-                    SecondExpression = new VariableReference { Name = outerReference }
-                }
+                FirstExpression = leftAttribute,
+                ComparisonType = BooleanComparisonType.Equals,
+                SecondExpression = rightAttribute
             };
-            var contextWithOuterReference = context.CreateChildContext(new Dictionary<string, DataTypeReference>
+            var loop = (NestedLoopNode)new NestedLoopNode
             {
-                [outerReference] = leftSchema.Schema[leftAttr].Type
-            });
-            var foldedRightSource = filteredRightSource.FoldQuery(contextWithOuterReference, hints);
+                LeftSource = (IDataExecutionPlanNodeInternal)leftSource.Clone(),
+                RightSource = new TableSpoolNode { Source = (IDataExecutionPlanNodeInternal)rightSource.Clone() },
+                JoinCondition = joinCondition,
+                JoinType = joinType
+            }.FoldQuery(context, hints);
 
             // If we can't fold the filter down to the data source, there's no benefit from doing this so stick with the
             // original join type
-            if (foldedRightSource == filteredRightSource && !filteredRightSource.HasFoldedToVirtualDataSource)
+            if (loop.JoinCondition == joinCondition)
                 return false;
 
-            var nestedLoop = new NestedLoopNode
+            if (AdditionalJoinCriteria != null)
             {
-                JoinType = joinType,
-                LeftSource = leftSource,
-                RightSource = foldedRightSource,
-                OuterReferences = new Dictionary<string, string>
+                if (loop.JoinCondition == null)
                 {
-                    [leftAttr] = outerReference
-                },
-                JoinCondition = AdditionalJoinCriteria
-            };
+                    loop.JoinCondition = AdditionalJoinCriteria;
+                }
+                else
+                {
+                    loop.JoinCondition = new BooleanBinaryExpression
+                    {
+                        FirstExpression = loop.JoinCondition,
+                        BinaryExpressionType = BooleanBinaryExpressionType.And,
+                        SecondExpression = AdditionalJoinCriteria
+                    };
+                }
+            }
 
             // Merge joins might have added sorts already. They're not needed any longer, so remove them.
-            if (nestedLoop.LeftSource is SortNode leftSort)
-                nestedLoop.LeftSource = leftSort.Source;
-            else if (nestedLoop.LeftSource is FetchXmlScan leftFetch)
+            if (loop.LeftSource is SortNode leftSort)
+                loop.LeftSource = leftSort.Source;
+            else if (loop.LeftSource is FetchXmlScan leftFetch)
                 leftFetch.RemoveSorts();
 
-            if (nestedLoop.RightSource is SortNode rightSort)
-                nestedLoop.RightSource = rightSort.Source;
-            else if (nestedLoop.RightSource is FetchXmlScan rightFetch)
+            if (loop.RightSource is SortNode rightSort)
+                loop.RightSource = rightSort.Source;
+            else if (loop.RightSource is FetchXmlScan rightFetch)
                 rightFetch.RemoveSorts();
 
-            folded = nestedLoop.FoldQuery(context, hints);
+            folded = loop;
             return true;
         }
 

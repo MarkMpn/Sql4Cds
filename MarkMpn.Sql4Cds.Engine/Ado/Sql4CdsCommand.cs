@@ -337,7 +337,7 @@ namespace MarkMpn.Sql4Cds.Engine
 
                 var options = new CancellationTokenOptionsWrapper(_connection.Options, _cts, _reuseCts, CommandTimeout);
 
-                return new Sql4CdsDataReader(this, options, behavior);
+                return new Sql4CdsDataReader(this, _planBuilder, options, behavior);
             }
             catch (Exception ex)
             {

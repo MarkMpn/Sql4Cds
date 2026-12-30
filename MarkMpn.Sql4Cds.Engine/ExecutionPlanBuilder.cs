@@ -40,7 +40,7 @@ namespace MarkMpn.Sql4Cds.Engine
         /// <summary>
         /// The session that the query will be executed in
         /// </summary>
-        public SessionContext Session { get; }
+        public SessionContext Session { get; set; }
 
         /// <summary>
         /// Indicates how the query will be executed
