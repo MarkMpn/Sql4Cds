@@ -5561,7 +5561,7 @@ UPDATE account SET employees = @employees WHERE name = @name";
 
             var request = new OrganizationRequest();
             update.AddBypassParameters(request);
-            Assert.AreEqual(true, request.Parameters["SuppressCallbackRegistrationExpanderJob"]);
+            Assert.IsTrue((bool)request.Parameters["SuppressCallbackRegistrationExpanderJob"]);
         }
 
         [TestMethod]
