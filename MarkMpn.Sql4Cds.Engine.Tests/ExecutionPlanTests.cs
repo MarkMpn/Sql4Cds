@@ -5558,6 +5558,10 @@ UPDATE account SET employees = @employees WHERE name = @name";
 
             var update = AssertNode<UpdateNode>(plans[0]);
             Assert.IsTrue(update.SuppressCallbackRegistrationExpanderJob);
+
+            var request = new OrganizationRequest();
+            update.AddBypassParameters(request);
+            Assert.AreEqual(true, request.Parameters["SuppressCallbackRegistrationExpanderJob"]);
         }
 
         [TestMethod]
