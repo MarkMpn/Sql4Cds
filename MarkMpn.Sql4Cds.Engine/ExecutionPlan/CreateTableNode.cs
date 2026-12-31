@@ -120,6 +120,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             // Build the corresponding DataTable
             var table = new DataTable(createTable.SchemaObjectName.BaseIdentifier.Value);
 
+            table.ExtendedProperties["UserCreated"] = true;
+
             foreach (var col in createTable.Definition.ColumnDefinitions)
             {
                 var dataCol = table.Columns.Add(col.ColumnIdentifier.Value);
