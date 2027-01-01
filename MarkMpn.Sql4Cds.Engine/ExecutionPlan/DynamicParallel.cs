@@ -91,7 +91,16 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
             }
             finally
             {
-                await _localFinally(_loopState, local).ConfigureAwait(false);
+                try
+                {
+                    await _localFinally(_loopState, local).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _exceptions.Add(ex);
+                    _loopState.Stop();
+                }
+
                 threadState.IsStopped = true;
             }
         }

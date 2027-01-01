@@ -536,7 +536,7 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
 
             try
             {
-                OrganizationServiceFault fault = null;
+                _fault = null;
 
                 using (UseParallelConnections())
                 {
@@ -701,8 +701,8 @@ namespace MarkMpn.Sql4Cds.Engine.ExecutionPlan
                         .ForEach(options.CancellationToken);
                 }
 
-                if (fault != null)
-                    throw new FaultException<OrganizationServiceFault>(fault, new FaultReason(fault.Message));
+                if (_fault != null)
+                    throw new FaultException<OrganizationServiceFault>(_fault, new FaultReason(_fault.Message));
             }
             catch (Exception ex)
             {
