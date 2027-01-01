@@ -729,7 +729,7 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.25.12",
     "jsdom": "^26.1.0",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.7",
     "typescript": "^5.9.3",
     "yauzl": "^3.4.0"
   },
